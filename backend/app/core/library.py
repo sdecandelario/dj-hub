@@ -594,7 +594,8 @@ def plan_rename(root, tracks, items):
 
     items: [{"source": rel path, optional "artist", optional "title"}]. A given key is written to the tags
     (an empty artist removes it); without one the current tags are kept. In Genres and Sessions every copy
-    of the song gets the same tags and name, so copies stay byte-identical; a 00 Inbox file is renamed alone.
+    of the song (Rejected versions aside) gets the same tags and name, so copies stay byte-identical;
+    a 00 Inbox file is renamed alone.
     A song whose new name is taken by another file is skipped and listed."""
     known = {t["path"]: t for t in tracks}
     songs = by_song(tracks)
@@ -624,8 +625,7 @@ def _rename_song(item, track, songs, taken, seen):
         return []   # another copy of a song already planned
     if "title" in edits and not edits["title"]:
         raise ValueError("the title cannot be empty")
-    copies = [track] if track["kind"] == "inbox" else sorted(
-        (c for c in songs[track["fp"]] if c["kind"] in ("genre", "session")), key=lambda c: c["path"])
+    copies = [track] if track["kind"] == "inbox" else sorted(active(songs[track["fp"]]), key=lambda c: c["path"])
     have = read_tags(copies[0]["abs"])
     edits = {k: v for k, v in edits.items() if (have.get(k) or None) != v}
     artist = edits["artist"] if "artist" in edits else have.get("artist")
