@@ -240,6 +240,8 @@ def annotate_group(items):
     for item in items:
         level = item.get('integrated_lufs')
         item['quieter_lu'] = round(loudest - level, 1) if loudest is not None and level is not None else 0
+        if item['quieter_lu'] >= LOUDNESS_GAP_LU:
+            item['warnings'].append(f"{item['quieter_lu']:.1f} LU quieter than another version")
     ranked = sorted(items, key=rank_key(best_gap))
     for position, item in enumerate(ranked):
         item['rank'] = position
