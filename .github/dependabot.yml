@@ -1,4 +1,5 @@
-# Monthly version bumps for the GitHub Actions used in ci.yml, grouped into one PR.
+# Monthly version bumps for the CI actions, the backend (uv) and the frontend (npm).
+# Minor and patch updates come as one grouped PR per ecosystem; major updates get their own PR.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -8,5 +9,25 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+    commit-message:
+      prefix: "Bump"
+
+  - package-ecosystem: uv
+    directory: /backend
+    schedule:
+      interval: monthly
+    groups:
+      backend:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: "Bump"
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: monthly
+    groups:
+      frontend:
+        update-types: [minor, patch]
     commit-message:
       prefix: "Bump"
