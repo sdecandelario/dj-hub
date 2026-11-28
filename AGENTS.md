@@ -39,7 +39,7 @@ The Rekordbox page only reads the export logs in `~/Documents/rekordbox` (overri
 
 ## Working in this project
 
-- Changes reach main through a PR: push the branch, `gh pr create --base main`, wait for CI (`.github/workflows/ci.yml` runs `make lint` and `make test`, `gh pr checks --watch`), then `gh pr merge --squash` from this Mac. The repo setting deletes the merged branch. Never push to main directly.
+- Changes reach main through a PR: push the branch, `gh pr create --base main`, wait for CI (`.github/workflows/ci.yml` runs the `make lint` and `make test` checks as four parallel jobs: backend lint, backend tests, frontend lint, frontend build; `gh pr checks --watch`), then `gh pr merge --squash` from this Mac. The repo setting deletes the merged branch. Never push to main directly.
 - Safe to run without asking: `make test`, `make lint`, `uv run --project backend pytest`, `npm --prefix frontend run build`.
 - Tests use temporary folders and databases (`backend/tests/conftest.py`); never point tests at the real library.
 - Ask before running anything that applies a batch (`djhub ... --apply`, `POST /api/batches/{id}/apply`) on the real library.
