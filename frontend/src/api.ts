@@ -272,6 +272,7 @@ export type PlaylistTrack = {
   duration_ms: number | null
   position: number
   status: 'have' | 'maybe' | 'missing'
+  verdict: '' | 'same' | 'different'
   match: { path: string; relative_path: string; title: string; artist: string; note: string } | null
   download: { song_key: string; status: string } | null
   playlists: string[]
