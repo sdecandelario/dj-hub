@@ -52,6 +52,15 @@ def strip_remaster(title):
     return cleaned or (title or '')
 
 
+def strip_artist_prefix(artist, title):
+    """'Los Chunguitos - Me Sabe A Humo' -> 'Me Sabe A Humo' when the artist is Los Chunguitos: some download
+    tags repeat the artist in the title. Any other 'X - Y' title stays as it is."""
+    head, sep, rest = (title or '').partition(' - ')
+    if sep and rest.strip() and normalize(artist) and normalize(head) == normalize(artist):
+        return rest.strip()
+    return title or ''
+
+
 def guess_from_filename(stem):
     """Artist/title from library names like '01 - Artist - Title'."""
     stem = re.sub(r"^\s*\(?\d{1,3}\)?\s*[-.\s_]\s*", "", stem)

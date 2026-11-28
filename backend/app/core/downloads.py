@@ -5,7 +5,8 @@ import re
 from pathlib import Path
 
 from .audio import EXT, LOSSLESS
-from .names import COPY_SUFFIX, is_similar, normalize, parse_download_filename, split_version, strip_remaster
+from .names import (COPY_SUFFIX, is_similar, normalize, parse_download_filename, split_version, strip_artist_prefix,
+                    strip_remaster)
 
 EDIT_GAP_SECONDS = 10         # versions further apart in length are a different edit
 TRANSCODE_GAP_DB = 85         # level difference full band vs > 19.5 kHz
@@ -53,7 +54,7 @@ def song_identity(item):
     title = item.get('tag_title') or ''
     guess_artist, guess_title = parse_download_filename(Path(item['path']).stem)
     artist = artist or guess_artist
-    title = title or guess_title
+    title = strip_artist_prefix(artist, title or guess_title)
     base, label, remix = split_version(title)
     if not label:
         label = split_version(guess_title)[1]
@@ -63,8 +64,9 @@ def song_identity(item):
 def inbox_name(song, item):
     """(artist, title) to name the kept file: the song's artist and the version's full title,
     so remix and version labels stay in the name. A plain "remaster" label is left out."""
+    artist = song.get('artist') or item.get('artist') or ''
     title = item.get('tag_title') or parse_download_filename(Path(item['path']).stem)[1]
-    return song.get('artist') or item.get('artist') or '', strip_remaster(title or song.get('title') or '')
+    return artist, strip_remaster(strip_artist_prefix(artist, title) or song.get('title') or '')
 
 
 def missing_info(song, kept):
