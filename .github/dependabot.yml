@@ -1,11 +1,17 @@
-# Monthly version bumps for the CI actions, the backend (uv) and the frontend (npm).
+# Weekly version bumps (Monday 09:00 Madrid) for the CI actions (pinned to commit SHAs),
+# the backend (uv) and the frontend (npm). Releases wait 5 days before they are proposed.
 # Minor and patch updates come as one grouped PR per ecosystem; major updates get their own PR.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: monthly
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Europe/Madrid
+    cooldown:
+      default-days: 5
     groups:
       actions:
         patterns: ["*"]
@@ -13,7 +19,12 @@ updates:
   - package-ecosystem: uv
     directory: /backend
     schedule:
-      interval: monthly
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Europe/Madrid
+    cooldown:
+      default-days: 5
     groups:
       backend:
         update-types: [minor, patch]
@@ -21,7 +32,12 @@ updates:
   - package-ecosystem: npm
     directory: /frontend
     schedule:
-      interval: monthly
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Europe/Madrid
+    cooldown:
+      default-days: 5
     groups:
       frontend:
         update-types: [minor, patch]
