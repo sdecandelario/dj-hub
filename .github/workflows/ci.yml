@@ -1,5 +1,6 @@
-# Lint and tests on every push to main and every PR into main.
-# PRs are merged from the Mac with `gh pr merge --squash` once this passes (see AGENTS.md).
+# Lint and tests on every push to main and every PR into main, as four parallel jobs.
+# PRs are merged from the Mac with `gh pr merge --squash` once all of them pass (see AGENTS.md).
+# Locally, `make lint` and `make test` run the same checks.
 name: CI
 
 on:
@@ -16,7 +17,20 @@ permissions:
   contents: read
 
 jobs:
-  check:
+  backend-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - run: uv sync --project backend --locked
+      - name: ruff
+        run: uv run --directory backend ruff check .
+
+  backend-test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -27,12 +41,34 @@ jobs:
           python-version: "3.12"
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
+      - run: uv sync --project backend --locked
+      - name: pytest
+        run: uv run --directory backend pytest -q
+
+  frontend-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - run: uv sync --project backend --locked
       - run: npm --prefix frontend ci
-      - run: make lint
-      - run: make test
+      - name: oxlint
+        run: npm --prefix frontend run lint
+      - name: knip
+        run: npm --prefix frontend run knip
+
+  frontend-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm --prefix frontend ci
+      - name: Type check and build
+        run: npm --prefix frontend run build
