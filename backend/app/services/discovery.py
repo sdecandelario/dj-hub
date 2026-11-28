@@ -69,13 +69,29 @@ def _similar_for(client, seeds):
 CACHE_DAYS = 1
 
 
+def cache_key(params):
+    """The method and parameters of a Last.fm request, without the API key."""
+    return "|".join(f"{k}={str(v).lower()}" for k, v in sorted(params.items()) if k != "api_key")
+
+
+def stored_fetch(session):
+    """A Last.fm `fetch(params)` that only reads answers already stored, of any age (never the network).
+    Raises LookupError for a request never answered."""
+    def fetch(params):
+        row = session.get(LastfmCache, cache_key(params))
+        if row is None:
+            raise LookupError(cache_key(params))
+        return row.payload
+    return fetch
+
+
 def cached_fetch(fetch=None, days=CACHE_DAYS):
     """Wrap a Last.fm `fetch(params)` so an answer is reused for `days`. Only good answers are kept, and the
     API key is not part of the cache key (nor of what is stored)."""
     fetch = fetch or lastfm.http_fetch
 
     def cached(params):
-        key = "|".join(f"{k}={str(v).lower()}" for k, v in sorted(params.items()) if k != "api_key")
+        key = cache_key(params)
         fresh_after = now() - dt.timedelta(days=days)
         with session_scope() as s:
             row = s.get(LastfmCache, key)

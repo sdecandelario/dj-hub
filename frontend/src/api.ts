@@ -45,7 +45,7 @@ export const audioUrl = (fileId: number) => `/api/files/${fileId}/audio`
 
 export type Job = {
   id: number
-  type: 'analyze' | 'review_downloads' | 'spotify_refresh' | 'library_scan' | 'match_playlists' | 'discover' | 'soulseek_download'
+  type: 'analyze' | 'review_downloads' | 'spotify_refresh' | 'library_scan' | 'match_playlists' | 'discover' | 'soulseek_download' | 'suggest_genres'
   params: Record<string, unknown>
   status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled' | 'interrupted'
   done: number
@@ -107,6 +107,10 @@ export type LibraryFile = {
   loudness?: Loudness | null
   /** Inbox rows only: copies of the same song already in genre or session folders. */
   in_library?: { rel_path: string; kind: string; folder: string; match: 'file' | 'name' | 'similar'; integrated_lufs: number | null }[]
+  /** Inbox rows only: the genre folder the library is sure about, with why. */
+  suggested_genre?: { folder: string; reason: string } | null
+  /** Inbox rows only: no suggestion, and Last.fm was never asked about this artist. */
+  ask_lastfm?: boolean
 }
 
 export type Measurement = {

@@ -5,7 +5,7 @@ import { api, type LibraryFile, type Tree } from '../api'
 import { useBatch } from '../components/batchContext'
 import { PlayerBar } from '../components/player'
 import { usePlayer } from '../components/usePlayer'
-import { startJob } from '../components/jobsContext'
+import { isRunning, startJob, useActiveJobs } from '../components/jobsContext'
 import { AnalyzeButton } from '../components/AnalyzeButton'
 import { PlayButton } from '../components/PlayButton'
 import { Badge, Empty, ErrorNote } from '../components/ui'
@@ -49,6 +49,7 @@ export default function Library() {
   // Kept as file objects so the selection survives searches that no longer list those files.
   const [checked, setChecked] = useState<Map<string, LibraryFile>>(new Map())
   const batch = useBatch()
+  const suggesting = isRunning(useActiveJobs(), 'suggest_genres')
   const tree = useQuery({ queryKey: ['tree'], queryFn: () => api.get<Tree>('/library/tree') })
   const files = useQuery({
     queryKey: ['files', kind, folder, search],
@@ -83,7 +84,10 @@ export default function Library() {
   // A replacement goes to the genre of the copy it replaces; the rest go where the genre picker says.
   const genreCopy = (f: LibraryFile) => f.in_library?.find(c => c.kind === 'genre')
   const replaces = (f: LibraryFile) => !discarding[f.rel_path] && !!replacing[f.rel_path] && !!genreCopy(f)
-  const genreOf = (f: LibraryFile) => (replaces(f) ? genreCopy(f)!.folder : genres[f.rel_path])
+  // A suggestion fills the picker until you choose; choosing "—" clears it.
+  const suggested = (f: LibraryFile) => (genres[f.rel_path] === undefined ? f.suggested_genre ?? null : null)
+  const pickedGenre = (f: LibraryFile) => genres[f.rel_path] ?? f.suggested_genre?.folder ?? ''
+  const genreOf = (f: LibraryFile) => (replaces(f) ? genreCopy(f)!.folder : pickedGenre(f))
   const sortable = (files.data ?? []).filter(f => discarding[f.rel_path] || genreOf(f) || sessions[f.rel_path]?.length)
   const sortInbox = () => batch.plan('apply', {
     items: sortable.flatMap(f => {
@@ -109,6 +113,7 @@ export default function Library() {
   const chosen = sortable.length
   const discards = sortable.filter(f => discarding[f.rel_path]).length
   const duplicates = files.data?.filter(f => f.in_library?.length).length ?? 0
+  const unasked = new Set(files.data?.filter(f => f.ask_lastfm && !discarding[f.rel_path] && !replaces(f)).map(f => f.artist)).size
   // The selection can include files hidden by the current search.
   const checkedFiles = [...checked.values()]
   const listedChecked = files.data?.filter(f => checked.has(f.rel_path)).length ?? 0
@@ -166,6 +171,12 @@ export default function Library() {
             )}
             {kind === 'inbox' && (
               <>
+                {unasked > 0 && (
+                  <button className="small" disabled={suggesting} title="Ask Last.fm for similar artists you already own, to suggest a genre"
+                    onClick={() => startJob('suggest_genres')}>
+                    {suggesting ? 'Asking Last.fm…' : `Suggest with Last.fm (${plural(unasked, 'artist')})`}
+                  </button>
+                )}
                 <button className="small" disabled={!renames.length} onClick={saveNames}>Save {renames.length || ''} name change{renames.length === 1 ? '' : 's'}</button>
                 <button className="small primary" disabled={!chosen} onClick={sortInbox}>
                   {discards ? `Apply ${chosen}` : `Sort ${chosen || ''} song${chosen === 1 ? '' : 's'}`}
@@ -174,7 +185,7 @@ export default function Library() {
             )}
           </div>
           {kind === 'inbox' && !!files.data?.length && (
-            <p className="muted">Choose a genre and any sessions per song, then <b>Sort</b>. <b>+ New…</b> creates a folder when the batch is applied. Ask Claude (dj-library skill) for genre suggestions.</p>
+            <p className="muted">Choose a genre and any sessions per song, then <b>Sort</b>. <b>+ New…</b> creates a folder when the batch is applied. A <i>suggested</i> genre comes from the artist's other songs, Discover, your playlists or Last.fm: check it before sorting.</p>
           )}
           {kind === 'inbox' && duplicates > 0 && (
             <div className="callout warn">
@@ -247,9 +258,10 @@ export default function Library() {
                             ? <small>to 00 Rejected</small>
                             : replaces(f)
                               ? <small>in {genreCopy(f)!.folder}</small>
-                              : <GenrePicker value={genres[f.rel_path] ?? ''} options={[...(tree.data?.genres ?? []), ...newGenres.filter(n => !tree.data?.genres.includes(n))]}
+                              : <><GenrePicker value={pickedGenre(f)} options={[...(tree.data?.genres ?? []), ...newGenres.filter(n => !tree.data?.genres.includes(n))]}
                                 onChange={g => setGenres({ ...genres, [f.rel_path]: g })}
-                                onCreate={n => setNewGenres(g => (g.includes(n) ? g : [...g, n]))} />}
+                                onCreate={n => setNewGenres(g => (g.includes(n) ? g : [...g, n]))} />
+                                {suggested(f) && <> <Badge tone="info" title={suggested(f)!.reason}>suggested</Badge></>}</>}
                         </td>
                         <td onClick={e => e.stopPropagation()}>
                           {discarding[f.rel_path]

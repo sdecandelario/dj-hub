@@ -30,6 +30,7 @@ export const JOB_LABELS: Record<string, string> = {
   match_playlists: 'Playlist matching',
   discover: 'Finding new songs',
   soulseek_download: 'Soulseek download',
+  suggest_genres: 'Genre suggestions',
 }
 
 /** Download a CSV built from rows (first row = header). */
