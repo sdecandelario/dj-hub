@@ -11,6 +11,7 @@ from .names import (COPY_SUFFIX, is_similar, normalize, parse_download_filename,
 EDIT_GAP_SECONDS = 10         # versions further apart in length are a different edit
 TRANSCODE_GAP_DB = 85         # level difference full band vs > 19.5 kHz
 LESS_DETAIL_DB = 12           # versus the best version of the same song
+LOUDNESS_GAP_LU = 4.0         # from here on, a level difference counts (ranking, library verdict)
 ACCEPTED_SUFFIX = '.mp3'      # only MP3 downloads go to the library
 
 
@@ -232,6 +233,15 @@ def annotate_group(items):
         if COMPILATION.search(item['album'] or ''):
             warnings.append('From a compilation')
         item['warnings'] = warnings
+    # The loudest real version is the reference: a copy turned far down needs gain to play.
+    levels = [i['integrated_lufs'] for i in items if i.get('integrated_lufs') is not None
+              and not i['invalid'] and not i['likely_transcode']]
+    loudest = max(levels) if levels else None
+    for item in items:
+        level = item.get('integrated_lufs')
+        item['quieter_lu'] = round(loudest - level, 1) if loudest is not None and level is not None else 0
+        if item['quieter_lu'] >= LOUDNESS_GAP_LU:
+            item['warnings'].append(f"{item['quieter_lu']:.1f} LU quieter than another version")
     ranked = sorted(items, key=rank_key(best_gap))
     for position, item in enumerate(ranked):
         item['rank'] = position
@@ -250,6 +260,7 @@ def rank_key(best_gap):
             item['codec'] not in LOSSLESS,
             -min(item['bitrate_kbps'] or 0, 320) // 32,
             round((gap - best_gap) / 6) if gap is not None and best_gap is not None else 99,
+            item.get('quieter_lu', 0) >= LOUDNESS_GAP_LU,
             round((item['true_peak_dbtp'] or 0) * 2) / 2 if (item['true_peak_dbtp'] or 0) > 0 else 0,
             bool(COMPILATION.search(item['album'] or '')),
             -sum(bool(item[k]) for k in ('tag_artist', 'tag_title', 'album', 'year', 'has_art')),
@@ -322,7 +333,6 @@ def _quality_key(item, best_gap):
             'bitrate': full[5], 'hf_detail': full[6]}
 
 
-LOUDNESS_GAP_LU = 4.0       # from here on, a level difference is shown next to the verdict
 MIN_USABLE_KBPS = 160       # a louder MP3 at or above this is not called worse for a lower bitrate
 
 
