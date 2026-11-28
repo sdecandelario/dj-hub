@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Fragment, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, type PlaylistInfo, type PlaylistTrack } from '../api'
@@ -36,6 +36,12 @@ export default function Playlists() {
     queryFn: () => api.get<PlaylistTrack[]>(`/playlists/tracks?playlist=${tab}`),
     // Wait for the playlists before reading a named one, so all playlists are not loaded first.
     enabled: !playlist || !!lists.data,
+  })
+  const qc = useQueryClient()
+  const judge = useMutation({
+    mutationFn: (v: { id: string; verdict: PlaylistTrack['verdict'] }) =>
+      api.put(`/playlists/tracks/${v.id}/verdict`, { verdict: v.verdict }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['tracks'] }); qc.invalidateQueries({ queryKey: ['playlists'] }) },
   })
   const download = useMutation({ mutationFn: (query: string) => startJob('soulseek_download', { queries: [query] }) })
 
@@ -155,6 +161,16 @@ export default function Playlists() {
                 <td>{t.projects.map(p => <Badge key={p}>{p}</Badge>)}</td>
                 {tab === 'all' && <td><small>{t.playlists.join(', ')}</small></td>}
                 <td className="actions">
+                  {t.status === 'maybe' && <>
+                    <button className="small" disabled={judge.isPending} title="The matched file is this song: count it as in the library."
+                      onClick={() => judge.mutate({ id: t.spotify_id, verdict: 'same' })}>Same song</button>{' '}
+                    <button className="small" disabled={judge.isPending} title="The matched file is another song: count this one as missing."
+                      onClick={() => judge.mutate({ id: t.spotify_id, verdict: 'different' })}>Different song</button>{' '}
+                  </>}
+                  {t.verdict && (
+                    <button className="small" disabled={judge.isPending} title="Back to Check"
+                      onClick={() => judge.mutate({ id: t.spotify_id, verdict: '' })}>Undo</button>
+                  )}{' '}
                   {t.status !== 'have' && (
                     <button className="small" disabled={isActive(job) || download.isPending}
                       title="Search Soulseek (MP3 320) and download the best versions into the download folder. Waits if another download runs."

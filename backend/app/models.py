@@ -154,6 +154,7 @@ class Match(Base):
     matched_title: Mapped[str] = mapped_column(String, default="")
     matched_artist: Mapped[str] = mapped_column(String, default="")
     note: Mapped[str] = mapped_column(String, default="")
+    verdict: Mapped[str] = mapped_column(String, default="")         # '' | same | different: the user's call on a 'maybe'
     download_song_key: Mapped[str | None] = mapped_column(String, nullable=True)   # a waiting download
     download_status: Mapped[str] = mapped_column(String, default="")              # have | maybe
 

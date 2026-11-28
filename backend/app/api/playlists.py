@@ -2,6 +2,7 @@
 import html
 import secrets
 import time
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -39,6 +40,19 @@ def overview(session=Depends(get_session, scope="function")):
 @router.get("/playlists/tracks")
 def tracks(playlist: str | None = None, session=Depends(get_session, scope="function")):
     return playlists.tracks(session, playlist if playlist and playlist != "all" else None)
+
+
+class VerdictBody(BaseModel):
+    verdict: Literal["same", "different", ""]
+
+
+@router.put("/playlists/tracks/{spotify_id}/verdict")
+def verdict(spotify_id: str, body: VerdictBody, session=Depends(get_session, scope="function")):
+    try:
+        playlists.set_verdict(session, spotify_id, body.verdict)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    return {"ok": True}
 
 
 @router.post("/playlists")

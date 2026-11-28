@@ -112,12 +112,27 @@ def match_all(session):
         row.status, row.path, row.relative_path = result["status"], match.get("path"), match.get("relative_path")
         row.matched_title, row.matched_artist, row.note = match.get("title", ""), match.get("artist", ""), \
             match.get("note", "")
-        counts[result["status"]] += 1
+        if row.status != "maybe":
+            row.verdict = ""
+        elif row.verdict:   # the user already judged this one
+            row.status = "have" if row.verdict == "same" else "missing"
+        counts[row.status] += 1
     for row in old.values():
         session.delete(row)
     session.flush()
     link_downloads(session, tracks)
     return counts
+
+
+def set_verdict(session, spotify_id, verdict):
+    """The user's call on a track that is only a likely match: same song, different song, or '' to undo."""
+    row = session.get(Match, spotify_id)
+    if row is None or not (row.verdict or row.status == "maybe"):
+        raise ValueError("Only tracks marked Check can be judged")
+    row.verdict = verdict
+    row.status = {"same": "have", "different": "missing", "": "maybe"}[verdict]
+    session.flush()
+    link_downloads(session)
 
 
 def link_downloads(session, tracks=None):
@@ -194,7 +209,7 @@ def tracks(session, playlist_id=None):
         lists = sorted(set(in_lists[t.spotify_id]), key=lambda i: playlists[i].position if i in playlists else 0)
         out.append({
             "spotify_id": t.spotify_id, "title": t.title, "artists": t.artists, "duration_ms": t.duration_ms,
-            "position": t.position, "status": m.status if m else "missing",
+            "position": t.position, "status": m.status if m else "missing", "verdict": m.verdict if m else "",
             "match": None if not m or not m.path else {
                 "path": m.path, "relative_path": m.relative_path, "title": m.matched_title,
                 "artist": m.matched_artist, "note": m.note},
