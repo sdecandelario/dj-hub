@@ -3,11 +3,16 @@ SHELL := /bin/bash
 HOST := 127.0.0.1
 PORT := 8000
 
-.PHONY: setup dev start build test lint migration
+.PHONY: setup update dev start build test lint migration
 
 setup:
 	uv sync --project backend
 	npm --prefix frontend install
+
+# Bump both lockfiles to the newest versions the version ranges allow, then install them.
+update:
+	uv sync --project backend --upgrade
+	npm --prefix frontend update
 
 # API with auto-reload on :8000 and the Vite dev server on :5173 (open http://127.0.0.1:5173).
 # Note: a code change restarts the API and interrupts a running job (resume it from History).
@@ -19,7 +24,7 @@ dev:
 	wait
 
 # One server on :8000 serving the built frontend (open http://127.0.0.1:8000).
-start: build
+start: update build
 	uv run --directory backend uvicorn app.main:app --host $(HOST) --port $(PORT)
 
 build:
