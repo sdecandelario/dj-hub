@@ -116,6 +116,10 @@ class Grouping(unittest.TestCase):
         kept = next(v for v in song['versions'] if v['path'] == doubled['path'])
         self.assertEqual(rd.inbox_name(song, kept), ('Los Chunguitos', 'Me Sabe A Humo (1974)'))
 
+    def test_file_names_turn_a_colon_into_a_dash(self):
+        self.assertEqual(names.track_file_name('CERVATANA', 'Cap. IV: La Bomba', '.mp3'), 'CERVATANA - Cap. IV - La Bomba.mp3')
+        self.assertEqual(names.track_file_name('Gang of Four', '5:45', '.mp3'), 'Gang of Four - 5-45.mp3')
+
     def test_artist_prefix_is_only_dropped_when_it_is_the_artist(self):
         self.assertEqual(names.strip_artist_prefix('The Cure', 'the cure - Lullaby'), 'Lullaby')
         self.assertEqual(names.strip_artist_prefix('Boy Harsher', 'Pain - Live'), 'Pain - Live')

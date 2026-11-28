@@ -121,7 +121,7 @@ def track_file_name(artist, title, suffix):
     """'Artist - Title.ext', the name of every song in the library. A plain remaster label is left out
     (the tag keeps it). Empty when the title is unknown."""
     def clean(text):
-        text = unicodedata.normalize('NFC', text or '')
+        text = re.sub(r'\s*:\s+', ' - ', unicodedata.normalize('NFC', text or ''))   # 'Cap. IV: La Bomba'
         return re.sub(r'\s+', ' ', re.sub(r'[/:\x00-\x1f]+', '-', text)).strip().lstrip('.').strip()
     artist, title = clean(artist), clean(strip_remaster(title))
     if not title:
