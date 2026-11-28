@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Fragment, useMemo, useState } from 'react'
 import { api, type Candidate } from '../api'
 import { isActive, isRunning, startJob, useActiveJobs, useSoulseekJobs } from '../components/jobsContext'
+import { Combobox } from '../components/Combobox'
 import { ListToolbar } from '../components/ListToolbar'
 import { useSelection } from '../components/useSelection'
 import { DownloadPanel, DownloadSelectedButton } from '../components/SoulseekDownloads'
@@ -81,13 +82,6 @@ export default function Discover() {
         </div>
       </div>
       <ErrorNote error={list.error || genres.error || run.error} />
-      <div className="tabs">
-        {genres.data?.map(g => (
-          <button key={g} className={g === selected ? 'active' : ''} onClick={() => setGenre(g === genres.data[0] ? '' : slug(g))}>
-            {g} <small>{everything.filter(c => c.genre === g && c.status === 'new').length}</small>
-          </button>
-        ))}
-      </div>
       <div className="page-head">
         <div className="cards" style={{ marginBottom: 0, gridTemplateColumns: 'repeat(5, 200px)' }}>
           {VIEWS.map(s => (
@@ -97,9 +91,14 @@ export default function Discover() {
                 in_library: 'Wanted, now in a genre folder', dismissed: 'Never suggested again' }[s]} />
           ))}
         </div>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <Combobox label="Genre folder" value={selected}
+            options={(genres.data ?? []).map(g => ({ value: g, hint: `${everything.filter(c => c.genre === g && c.status === 'new').length} new` }))}
+            onPick={g => setGenre(g === genres.data?.[0] ? '' : slug(g))} />
         <button className="primary" disabled={!selected || running || run.isPending} onClick={() => run.mutate(selected)}>
-          {running ? 'Searching…' : `Find new songs in ${selected}`}
+          {running ? 'Searching…' : 'Find new songs'}
         </button>
+        </div>
       </div>
       <ListToolbar search={search} onSearch={setSearch} placeholder="Search artist or title" empty={!rows.length}
         copyText={() => rows.map(c => `${c.artist} - ${c.title}`).join('\n')} csvName={`discover-${status}.csv`}
