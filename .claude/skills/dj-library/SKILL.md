@@ -39,6 +39,8 @@ Download folders (`SOURCES`): `~/.local/share/nicotine/downloads` and `~/Downloa
 
 The genre list is the folders under `Genres/` (run `status` to see them). Do not invent a new genre folder without asking.
 
+`scan` gives each song a `suggested_genre` (`{"folder", "reason"}` or null) when the library is sure: the folder where the artist's other songs are, the folder Discover found the song for, where most songs of the Spotify playlist that wants it are, or where its Last.fm similar artists are (only answers already fetched; the app's Inbox button asks Last.fm). Start from it and check it against the track; when it is null, choose yourself.
+
 Choose by artist and track, using your music knowledge, the `genre_tag` (often generic or wrong, so only a hint) and the project profiles in `~/Projects/dj-hub/AGENTS.md`. When a song fits two genres, pick the one where the user would look for it first. Put uncertain picks in a separate "please check" list instead of guessing quietly.
 
 ## Commands
@@ -46,7 +48,7 @@ Choose by artist and track, using your music knowledge, the `genre_tag` (often g
 | Command | What it does |
 | --- | --- |
 | `status` | Count per folder, songs with no genre, songs in two genres |
-| `scan [FOLDER]` | JSON of songs to sort: by default every song with no genre; with FOLDER (e.g. `"00 Inbox"`), the songs in that folder |
+| `scan [FOLDER]` | JSON of songs to sort: by default every song with no genre; with FOLDER (e.g. `"00 Inbox"`), the songs in that folder; each with a `suggested_genre` |
 | `find WORDS...` | Every copy of songs matching artist/title/filename words |
 | `apply PLAN.json [--apply]` | Run a plan of copies and moves |
 | `remove PATH... [--apply]` | Send copies to the Trash (files or folders, relative to the library) |

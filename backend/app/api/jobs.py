@@ -19,7 +19,7 @@ router = APIRouter()
 
 
 # What the app can start through POST /jobs, and the params each type accepts.
-STARTABLE = {"analyze", "review_downloads", "spotify_refresh", "library_scan", "match_playlists", "discover", "soulseek_download"}
+STARTABLE = {"analyze", "review_downloads", "spotify_refresh", "library_scan", "match_playlists", "discover", "soulseek_download", "suggest_genres"}
 
 
 class JobBody(BaseModel):

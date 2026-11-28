@@ -13,7 +13,7 @@ from ..core import library as lib
 from ..db import session_scope
 from ..jobs import runner
 from ..models import Batch, File, Playlist
-from ..services import analysis, library, playlists, settings
+from ..services import analysis, genres, library, playlists, settings
 from . import get_session
 
 router = APIRouter()
@@ -33,11 +33,9 @@ def tree(session=Depends(get_session, scope="function")):
         File.area == "library", File.present.is_(True)).group_by(File.kind, File.folder)).all()
     folders = [{"kind": k, "folder": f, "count": n} for k, f, n in rows]
     root = get_config().root
-    genres = sorted(p.name for p in (root / lib.GENRES).iterdir() if p.is_dir() and not p.name.startswith(".")) \
-        if (root / lib.GENRES).is_dir() else []
     sessions = sorted(p.name for p in (root / lib.SESSIONS).iterdir() if p.is_dir()
                       and not p.name.startswith(".")) if (root / lib.SESSIONS).is_dir() else []
-    return {"root": str(root), "folders": folders, "genres": genres, "sessions": sessions}
+    return {"root": str(root), "folders": folders, "genres": genres.genre_folders(), "sessions": sessions}
 
 
 @router.get("/library/files")
@@ -64,6 +62,9 @@ def files(kind: str | None = None, folder: str | None = None, q: str | None = No
     out = [file_dict(r) | {"loudness": latest.get(r.path)} for r in rows]
     if kind == "inbox" and area == "library":
         _mark_already_in_library(session, out, rows)
+        found = genres.suggestions(session, rows)
+        for entry, row in zip(out, rows):
+            entry.update(found[row.path])
     return out
 
 

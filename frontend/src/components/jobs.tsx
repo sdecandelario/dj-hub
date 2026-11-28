@@ -16,6 +16,7 @@ const REFRESH: Record<string, string[]> = {
   match_playlists: ['playlists', 'tracks', 'summary', 'downloads', 'file'],
   discover: ['candidates'],
   soulseek_download: ['downloads', 'pending'],
+  suggest_genres: ['files'],
 }
 
 /** Subscribes to /api/events and keeps the list of active jobs; refreshes data when jobs finish. */

@@ -9,6 +9,7 @@ import argparse
 import json
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 from sqlalchemy import select
 
@@ -19,7 +20,7 @@ from .db import session_scope
 from .jobs import runner
 from .models import Batch
 from .integrations import lastfm
-from .services import analysis, discovery, downloads, library, playlists, soulseek  # noqa: F401 (some register jobs)
+from .services import analysis, discovery, downloads, genres, library, playlists, soulseek  # noqa: F401 (some register jobs)
 
 
 def _verb(step):
@@ -81,8 +82,13 @@ def cmd_status(args):
 
 
 def cmd_scan(args):
+    root = get_config().root
     with session_scope() as s:
         out = lib.to_sort(library.scan(s), args.folder)
+        rows = [SimpleNamespace(path=str(root / song["source"]), artist=song["artist"], title=song["title"]) for song in out]
+        found = genres.suggestions(s, rows)
+        for song, row in zip(out, rows):
+            song["suggested_genre"] = found[row.path]["suggested_genre"]
     json.dump(out, sys.stdout, ensure_ascii=False, indent=1)
     print()
 
