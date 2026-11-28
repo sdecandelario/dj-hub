@@ -19,8 +19,10 @@ Audio analysis is read-only. Never modify music files, tags, or the Rekordbox li
 
 1. **Intake** (a kept download moves to 00 Inbox): writes the artist and title ID3 tags, and fills an empty album or year from another version of the song, so Rekordbox shows them correctly.
 2. **Tags** (`djhub fix-tags`, or the Library page): fills missing artist and title tags from the file name and, only when asked, sets the genre tag to the genre folder name.
-3. **Rename** (Library page, 00 Inbox only): the user edits artist or title, and the file is renamed to `Artist - Title.mp3` with matching tags.
-4. **Retag** (`djhub retag PLAN.json`): corrects the artist or title tag of songs already sorted (spelling, junk text). Tags only, never file names, and every copy of the song gets the same edit.
+3. **Rename** (`djhub rename-files`, "Rename to tags" or a name edit on the Library page): renames songs to `Artist - Title.mp3` from their tags (a plain remaster label is left out of the name). In Genres and Sessions every copy of the song gets the same name. A name already taken by another file skips that song.
+4. **Retag** (`djhub retag PLAN.json`): corrects the artist or title tag of any song (spelling, junk text); every copy gets the same edit and is renamed to match.
+
+Moving a song out of 00 Inbox also names it `Artist - Title.mp3` from its tags, so file names always follow the tags.
 
 Artist and title tags use Spotify's spelling (see the profiles below).
 
