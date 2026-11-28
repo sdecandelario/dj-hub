@@ -1,5 +1,5 @@
 # Lint and tests on every push to main and every PR into main, as four parallel jobs.
-# PRs are merged from the Mac with `gh pr merge --squash` once all of them pass (see AGENTS.md).
+# The main ruleset requires all four to pass; PRs auto-merge with `gh pr merge --squash --auto` (see AGENTS.md).
 # Locally, `make lint` and `make test` run the same checks.
 name: CI
 
