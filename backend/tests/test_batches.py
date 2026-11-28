@@ -240,6 +240,9 @@ def test_rename_files_names_sorted_songs_from_their_tags(env):
                                   "'The Prodigy - Firestarter.mp3' is already in Post-Punk; song skipped",
                                   "Genres/Post-Punk/no title.mp3: no title tag to name the file from"]
     assert len(plan("rename", {"paths": ["Sessions/Party"]}).runnable()) == 2   # a folder renames every copy
+    # A plan may spell an accented path composed while the disk keeps it decomposed.
+    p = plan("rename", {"items": [{"source": "Genres/Post-Punk/Röyksopp - Eple.mp3", "title": "Eple!"}]})
+    assert not p.problems and len(p.runnable()) == 1
 
     library.apply(session_scope, preview("rename", {"paths": []}))
     assert (genre / "Covenant - Bullet.mp3").exists() and (session_copy.parent / "Covenant - Bullet.mp3").exists()

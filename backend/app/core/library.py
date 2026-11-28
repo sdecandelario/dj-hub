@@ -597,21 +597,25 @@ def plan_rename(root, tracks, items):
     of the song (Rejected versions aside) gets the same tags and name, so copies stay byte-identical;
     a 00 Inbox file is renamed alone.
     A song whose new name is taken by another file is skipped and listed."""
-    known = {t["path"]: t for t in tracks}
+    known = {_nfc(t["path"]): t for t in tracks}   # macOS keeps accented names decomposed; plans may not
     songs = by_song(tracks)
     plan = Plan("rename")
     taken, seen = set(), set()
     for item in items:
         source = item.get("source", "")
         try:
-            plan.steps += _rename_song(item, known.get(source), songs, taken, seen)
+            plan.steps += _rename_song(item, known.get(_nfc(source)), songs, taken, seen)
         except ValueError as error:
             plan.problems.append(f"{source}: {error}")
     return plan
 
 
+def _nfc(text):
+    return unicodedata.normalize("NFC", str(text))
+
+
 def _name_key(path):
-    return unicodedata.normalize("NFC", str(path)).casefold()
+    return _nfc(path).casefold()
 
 
 def _rename_song(item, track, songs, taken, seen):
@@ -636,8 +640,7 @@ def _rename_song(item, track, songs, taken, seen):
     for copy in copies:
         path = Path(copy["abs"])
         name = track_file_name(artist, title, path.suffix) or path.name
-        dest = path if unicodedata.normalize("NFC", name) == unicodedata.normalize("NFC", path.name) \
-            else path.with_name(name)
+        dest = path if _nfc(name) == _nfc(path.name) else path.with_name(name)
         if dest != path and ((dest.exists() and not _same_file(dest, path)) or _name_key(dest) in taken):
             raise ValueError(f"a different file named {name!r} is already in {copy['folder']}; song skipped")
         dests.append(dest)

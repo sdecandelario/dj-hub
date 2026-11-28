@@ -1,5 +1,6 @@
 """Library state in the database, and the preview -> apply -> undo flow for file changes."""
 import threading
+import unicodedata
 from pathlib import Path
 
 from sqlalchemy import func, select
@@ -112,9 +113,10 @@ def make_plan(session, kind, payload):
     if kind == "rename":
         items = payload.get("items")
         if items is None:   # {"paths": [...]}: songs in these files or folders, by default every sorted song
-            paths = [p.rstrip("/") for p in payload.get("paths") or []]
+            paths = [unicodedata.normalize("NFC", p.rstrip("/")) for p in payload.get("paths") or []]
+            nfc = lambda t: unicodedata.normalize("NFC", t["path"])
             items = [{"source": t["path"]} for t in tracks if t["kind"] in ("genre", "session")
-                     and (not paths or any(t["path"] == p or t["path"].startswith(p + "/") for p in paths))]
+                     and (not paths or any(nfc(t) == p or nfc(t).startswith(p + "/") for p in paths))]
         return lib.plan_rename(cfg.root, tracks, items)
     if kind == "tags":
         return lib.plan_tags(cfg.root, tracks, genre=bool(payload.get("genre")))
