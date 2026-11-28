@@ -268,3 +268,13 @@ pre.log { background: var(--panel-2); padding: 10px; border-radius: 8px; font-si
 .picker { min-width: 180px; }
 .picker summary { cursor: pointer; }
 .picker-menu { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+
+.combobox { position: relative; }
+.combobox ul { position: absolute; top: calc(100% + 4px); left: 0; z-index: 20; min-width: 100%; width: max-content; max-height: min(520px, 70vh);
+  overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border) transparent; overscroll-behavior: contain; margin: 0; padding: 4px; list-style: none; background: var(--panel); border: 1px solid var(--border);
+  border-radius: var(--radius); box-shadow: var(--shadow); }
+.combobox li { display: flex; justify-content: space-between; gap: 16px; padding: 6px 10px; border-radius: 6px; cursor: pointer; }
+.combobox li:hover { background: var(--panel-2); }
+.combobox li.active { background: var(--accent-soft); }
+.combobox li.none { color: var(--muted); cursor: default; }
+.combobox small { color: var(--muted); }
