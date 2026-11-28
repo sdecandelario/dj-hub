@@ -6,6 +6,8 @@ import { ListToolbar } from '../components/ListToolbar'
 import { useSelection } from '../components/useSelection'
 import { DownloadPanel, DownloadSelectedButton } from '../components/SoulseekDownloads'
 import { Badge, Card, Empty, ErrorNote } from '../components/ui'
+import { slug } from '../components/format'
+import { useUrlParam } from '../components/useUrlParam'
 
 type Status = Candidate['status']
 /** The status cards plus "Downloading": songs of any status with a queued or running Soulseek job. */
@@ -17,12 +19,15 @@ const NONE = '*none'
 const LABEL: Record<View, string> = {
   new: 'New', wanted: 'Wanted', downloading: 'Downloading', dismissed: 'Dismissed', in_library: 'In library',
 }
+const VIEWS: View[] = ['new', 'wanted', 'downloading', 'in_library', 'dismissed']
 
 const queryOf = (c: Candidate) => `${c.artist} ${c.title}`
 
 export default function Discover() {
-  const [status, setStatus] = useState<View>('new')
-  const [genre, setGenre] = useState('')
+  // The URL names the card (`?section=in-library`) and the genre folder (`?genre=ebm-industrial`).
+  const [section, setSection] = useUrlParam('section', 'new')
+  const status = VIEWS.find(v => slug(v) === section) ?? 'new'
+  const [genre, setGenre] = useUrlParam('genre')
   const [search, setSearch] = useState('')
   const [playlist, setPlaylist] = useState('')   // '' all, ANY / NONE, or a playlist name
   const jobs = useActiveJobs()
@@ -38,7 +43,8 @@ export default function Discover() {
   const run = useMutation({ mutationFn: (g: string) => startJob('discover', { genre: g }) })
   const download = useMutation({ mutationFn: (c: Candidate) => startJob('soulseek_download', { queries: [queryOf(c)] }) })
 
-  const selected = genre || genres.data?.[0] || ''
+  // An unknown genre shows the first one, which the URL leaves out.
+  const selected = genres.data?.find(g => slug(g) === genre) ?? genres.data?.[0] ?? ''
 
   const everything = useMemo(() => list.data ?? [], [list.data])
   const all = useMemo(() => everything.filter(c => c.genre === selected), [everything, selected])
@@ -77,15 +83,15 @@ export default function Discover() {
       <ErrorNote error={list.error || genres.error || run.error} />
       <div className="tabs">
         {genres.data?.map(g => (
-          <button key={g} className={g === selected ? 'active' : ''} onClick={() => setGenre(g)}>
+          <button key={g} className={g === selected ? 'active' : ''} onClick={() => setGenre(g === genres.data[0] ? '' : slug(g))}>
             {g} <small>{everything.filter(c => c.genre === g && c.status === 'new').length}</small>
           </button>
         ))}
       </div>
       <div className="page-head">
         <div className="cards" style={{ marginBottom: 0, gridTemplateColumns: 'repeat(5, 200px)' }}>
-          {(['new', 'wanted', 'downloading', 'in_library', 'dismissed'] as View[]).map(s => (
-            <Card key={s} label={LABEL[s]} value={counts[s]} selected={status === s} onClick={() => setStatus(s)}
+          {VIEWS.map(s => (
+            <Card key={s} label={LABEL[s]} value={counts[s]} selected={status === s} onClick={() => setSection(slug(s))}
               hint={{ new: 'Waiting for your decision', wanted: 'Download these from Soulseek',
                 downloading: 'Queued or running on Soulseek',
                 in_library: 'Wanted, now in a genre folder', dismissed: 'Never suggested again' }[s]} />

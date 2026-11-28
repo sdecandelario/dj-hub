@@ -8,25 +8,34 @@ import { ListToolbar } from '../components/ListToolbar'
 import { useSelection } from '../components/useSelection'
 import { DownloadPanel, DownloadSelectedButton } from '../components/SoulseekDownloads'
 import { Badge, Card, Empty, ErrorNote, StatusBadge } from '../components/ui'
-import { when } from '../components/format'
+import { slug, when } from '../components/format'
+import { useUrlParam } from '../components/useUrlParam'
 
-type Filter = 'missing' | 'maybe' | 'waiting' | 'downloading' | 'have' | 'all'
+/** The status cards, named in the URL as `?section=`. */
+const SECTIONS = ['missing', 'download-waiting', 'downloading', 'check', 'in-library', 'all'] as const
+type Section = typeof SECTIONS[number]
 
 const STATUS_LABEL = { have: 'In library', maybe: 'Check', missing: 'Missing' }
 
 const queryOf = (t: PlaylistTrack) => `${t.artists[0] ?? ''} ${t.title}`
 
 export default function Playlists() {
-  const [tab, setTab] = useState('all')
-  const [filter, setFilter] = useState<Filter>('missing')
+  const [playlist, setPlaylist] = useUrlParam('playlist')
+  const [section, setSection] = useUrlParam('section', 'missing')
+  const filter: Section = SECTIONS.find(s => s === section) ?? 'missing'
   const [search, setSearch] = useState('')
   const jobs = useActiveJobs()
   const downloads = useSoulseekJobs()
   const picked = useSelection()
   const lists = useQuery({ queryKey: ['playlists'], queryFn: () => api.get<PlaylistInfo[]>('/playlists') })
+  // The URL names a playlist by its name; an unknown one shows all playlists.
+  const current = lists.data?.find(p => slug(p.name) === playlist)
+  const tab = current?.id ?? 'all'
   const tracks = useQuery({
     queryKey: ['tracks', tab],
     queryFn: () => api.get<PlaylistTrack[]>(`/playlists/tracks?playlist=${tab}`),
+    // Wait for the playlists before reading a named one, so all playlists are not loaded first.
+    enabled: !playlist || !!lists.data,
   })
   const download = useMutation({ mutationFn: (query: string) => startJob('soulseek_download', { queries: [query] }) })
 
@@ -34,10 +43,10 @@ export default function Playlists() {
   const downloading = (t: PlaylistTrack) => t.status !== 'have' && isActive(downloads.get(queryOf(t)))
   const counts = {
     missing: all.filter(t => t.status === 'missing').length,
-    maybe: all.filter(t => t.status === 'maybe').length,
-    waiting: all.filter(t => t.status !== 'have' && t.download).length,
+    check: all.filter(t => t.status === 'maybe').length,
+    'download-waiting': all.filter(t => t.status !== 'have' && t.download).length,
     downloading: all.filter(downloading).length,
-    have: all.filter(t => t.status === 'have').length,
+    'in-library': all.filter(t => t.status === 'have').length,
     all: all.length,
   }
 
@@ -45,10 +54,10 @@ export default function Playlists() {
   const rows = all.filter(t => {
     const ok = {
       missing: t.status === 'missing',
-      maybe: t.status === 'maybe',
-      waiting: t.status !== 'have' && !!t.download,
+      check: t.status === 'maybe',
+      'download-waiting': t.status !== 'have' && !!t.download,
       downloading: downloading(t),
-      have: t.status === 'have',
+      'in-library': t.status === 'have',
       all: true,
     }[filter]
     return ok && `${t.artists.join(' ')} ${t.title}`.toLowerCase().includes(q)
@@ -56,8 +65,6 @@ export default function Playlists() {
 
   const downloadable = rows.filter(t => t.status !== 'have')
   const ticked = downloadable.filter(t => picked.selected.has(t.spotify_id))
-
-  const current = lists.data?.find(p => p.id === tab)
 
   return (
     <>
@@ -76,9 +83,9 @@ export default function Playlists() {
         <Empty>No playlists yet. Add them in <Link to="/settings">Settings</Link>.</Empty>
       )}
       <div className="tabs">
-        <button className={tab === 'all' ? 'active' : ''} onClick={() => setTab('all')}>All playlists</button>
+        <button className={tab === 'all' ? 'active' : ''} onClick={() => setPlaylist('')}>All playlists</button>
         {lists.data?.map(p => (
-          <button key={p.id} className={tab === p.id ? 'active' : ''} onClick={() => setTab(p.id)}>
+          <button key={p.id} className={tab === p.id ? 'active' : ''} onClick={() => setPlaylist(slug(p.name))}>
             {p.name} <small>{p.counts.missing}</small>
           </button>
         ))}
@@ -90,15 +97,15 @@ export default function Playlists() {
         </p>
       )}
       <div className="cards">
-        <Card label="Missing" value={counts.missing} selected={filter === 'missing'} onClick={() => setFilter('missing')} />
-        <Card label="Download waiting" value={counts.waiting} hint="Found in the download folders"
-          selected={filter === 'waiting'} onClick={() => setFilter('waiting')} />
+        <Card label="Missing" value={counts.missing} selected={filter === 'missing'} onClick={() => setSection('missing')} />
+        <Card label="Download waiting" value={counts['download-waiting']} hint="Found in the download folders"
+          selected={filter === 'download-waiting'} onClick={() => setSection('download-waiting')} />
         <Card label="Downloading" value={counts.downloading} hint="Queued or running on Soulseek"
-          selected={filter === 'downloading'} onClick={() => setFilter('downloading')} />
-        <Card label="Check" value={counts.maybe} hint="Other version or similar title" selected={filter === 'maybe'}
-          onClick={() => setFilter('maybe')} />
-        <Card label="In library" value={counts.have} selected={filter === 'have'} onClick={() => setFilter('have')} />
-        <Card label="All" value={counts.all} selected={filter === 'all'} onClick={() => setFilter('all')} />
+          selected={filter === 'downloading'} onClick={() => setSection('downloading')} />
+        <Card label="Check" value={counts.check} hint="Other version or similar title" selected={filter === 'check'}
+          onClick={() => setSection('check')} />
+        <Card label="In library" value={counts['in-library']} selected={filter === 'in-library'} onClick={() => setSection('in-library')} />
+        <Card label="All" value={counts.all} selected={filter === 'all'} onClick={() => setSection('all')} />
       </div>
       <ListToolbar search={search} onSearch={setSearch} placeholder="Search artist or title" empty={!rows.length}
         copyText={() => rows.map(t => `${t.artists.join(', ')} - ${t.title}`).join('\n')}
