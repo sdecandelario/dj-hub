@@ -181,7 +181,7 @@ def test_fix_tags_from_filename_and_genre_folder_then_undo(env):
     assert read_tags(genre).get("artist") is None and read_tags(genre).get("genre") is None
 
 
-def test_retag_fixes_every_copy_then_undo(env):
+def test_retag_renames_every_copy_then_undo(env):
     from app.core.tags import read_tags
 
     from .conftest import real_audio
@@ -191,22 +191,75 @@ def test_retag_fixes_every_copy_then_undo(env):
     session_copy = env.root / "Sessions" / "Party" / genre.name
     session_copy.parent.mkdir(parents=True, exist_ok=True)
     session_copy.write_bytes(genre.read_bytes())
-    inbox = real_audio(env.root / "00 Inbox" / "A - B.mp3", title="B", artist="A", frequency=500)
+    real_audio(env.root / "Hello.mp3", title="B", artist="A", frequency=500)
 
     item = {"source": "Genres/Synth-Pop & New Wave/Yazzoo - Situation.mp3", "artist": "Yazoo"}
-    p = plan("retag", {"items": [item, {"source": "00 Inbox/A - B.mp3", "artist": "C"},
-                                 {"source": "Genres/Synth-Pop & New Wave/Yazzoo - Situation.mp3", "title": ""}]})
-    assert len(p.problems) == 2 and len(p.runnable()) == 2
+    p = plan("rename", {"items": [item, {"source": "Hello.mp3", "artist": "C"},
+                                  {"source": "Sessions/Party/Yazzoo - Situation.mp3", "title": ""}]})
+    assert len(p.problems) == 2 and len(p.runnable()) == 2   # unsorted refused; the same song twice
 
-    batch = preview("retag", {"items": [item]})
+    batch = preview("rename", {"items": [item]})
     assert library.apply(session_scope, batch)["status"] == "applied"
-    for path in (genre, session_copy):
+    new_genre = genre.with_name("Yazoo - Situation.mp3")
+    new_session = session_copy.with_name("Yazoo - Situation.mp3")
+    for path in (new_genre, new_session):
         assert read_tags(path) == {"artist": "Yazoo", "title": "Situation"}
-    assert genre.name == "Yazzoo - Situation.mp3" and read_tags(inbox)["artist"] == "A"
-    assert plan("retag", {"items": [item]}).runnable() == []
+    assert not genre.exists() and not session_copy.exists()
+    assert plan("rename", {"items": [item | {"source": "Genres/Synth-Pop & New Wave/Yazoo - Situation.mp3"}]}).runnable() == []
 
     library.apply(session_scope, preview("undo", {"batch_id": batch}))
     assert read_tags(genre)["artist"] == "Yazzoo" and read_tags(session_copy)["artist"] == "Yazzoo"
+
+
+def test_rename_files_names_sorted_songs_from_their_tags(env):
+    import unicodedata
+
+    from .conftest import real_audio
+
+    genre = env.root / "Genres" / "Post-Punk"
+    numbered = real_audio(genre / "03 Bullet.mp3", title="Bullet", artist="Covenant", frequency=300)
+    session_copy = env.root / "Sessions" / "Party" / numbered.name
+    session_copy.parent.mkdir(parents=True, exist_ok=True)
+    session_copy.write_bytes(numbered.read_bytes())
+    # The same name stored decomposed (as macOS often does) counts as already right.
+    real_audio(genre / unicodedata.normalize("NFD", "Röyksopp - Eple.mp3"), title="Eple", artist="Röyksopp",
+               frequency=400)
+    real_audio(genre / "Wardance remaster.mp3", title="Wardance - 2005 Digital Remaster", artist="Killing Joke",
+               frequency=500)
+    # Two files that would get one name: the second song is skipped and listed.
+    real_audio(genre / "08 Firestarter.mp3", title="Firestarter", artist="The Prodigy", frequency=600)
+    real_audio(genre / "The Prodigy - Firestarter.mp3", title="Firestarter", artist="The Prodigy", frequency=700)
+    real_audio(genre / "no title.mp3", artist="Somebody", frequency=800)
+
+    p = plan("rename", {"paths": []})
+    moves = sorted((Path(s.source).parent.name, Path(s.source).name, Path(s.dest).name) for s in p.runnable())
+    assert moves == [("Party", "03 Bullet.mp3", "Covenant - Bullet.mp3"),
+                     ("Post-Punk", "03 Bullet.mp3", "Covenant - Bullet.mp3"),
+                     ("Post-Punk", "Wardance remaster.mp3", "Killing Joke - Wardance.mp3")]
+    assert sorted(p.problems) == ["Genres/Post-Punk/08 Firestarter.mp3: a different file named "
+                                  "'The Prodigy - Firestarter.mp3' is already in Post-Punk; song skipped",
+                                  "Genres/Post-Punk/no title.mp3: no title tag to name the file from"]
+    assert len(plan("rename", {"paths": ["Sessions/Party"]}).runnable()) == 2   # a folder renames every copy
+
+    library.apply(session_scope, preview("rename", {"paths": []}))
+    assert (genre / "Covenant - Bullet.mp3").exists() and (session_copy.parent / "Covenant - Bullet.mp3").exists()
+    assert not plan("rename", {"paths": []}).runnable()
+
+
+def test_move_out_of_the_inbox_names_the_file_from_its_tags(env):
+    from .conftest import real_audio
+
+    fake_audio(env.root / "Genres" / "Post-Punk" / "Bauhaus - Dark Entries.mp3")
+    real_audio(env.root / "00 Inbox" / "01 Dark Entries.mp3", title="Dark Entries", artist="Bauhaus")
+    real_audio(env.root / "00 Inbox" / "02 Bela.mp3", title="Bela Lugosi's Dead", artist="Bauhaus", frequency=500)
+    fake_audio(env.root / "00 Inbox" / "untagged.mp3", content=b"u")
+    p = plan("apply", {"items": [
+        {"source": "00 Inbox/02 Bela.mp3", "to": "Genres/Post-Punk", "action": "move"},
+        {"source": "00 Inbox/02 Bela.mp3", "to": "Sessions/Party", "action": "copy"},
+        {"source": "00 Inbox/untagged.mp3", "to": "Genres/Post-Punk", "action": "move"},
+        {"source": "00 Inbox/01 Dark Entries.mp3", "to": "Genres/Post-Punk", "action": "move"}]})
+    assert [Path(s.dest).name for s in p.runnable()] == ["Bauhaus - Bela Lugosi's Dead.mp3"] * 2 + ["untagged.mp3"]
+    assert "tick Replace" in p.problems[0]
 
 
 def test_rename_inbox_file_changes_name_and_tags_then_undo(env):
@@ -227,7 +280,7 @@ def test_rename_inbox_file_changes_name_and_tags_then_undo(env):
     assert song.exists() and read_tags(song)["artist"] == "Somos La Herencia"
 
     p = plan("rename", {"items": [{"source": "Genres/X/a.mp3", "artist": "A", "title": "B"}]})
-    assert "only files in 00 Inbox" in p.problems[0]
+    assert "only songs in 00 Inbox, Genres or Sessions" in p.problems[0]
 
 
 def test_move_from_inbox_applies_name_edits(env):
@@ -302,13 +355,14 @@ def test_replace_needs_something_to_replace(env):
 def test_a_remaster_title_is_found_as_the_same_song_in_the_library(env):
     from .conftest import real_audio
 
-    real_audio(env.root / "Genres" / "Post-Punk & Dark Wave" / "Killing Joke - Wardance.mp3",
+    real_audio(env.root / "Genres" / "Post-Punk & Dark Wave" / "Killing Joke - Wardance (album).mp3",
                title="Wardance", artist="Killing Joke", frequency=300)
     real_audio(env.root / "00 Inbox" / "Killing Joke - Wardance - 2005 Digital Remaster.mp3",
                title="Wardance - 2005 Digital Remaster", artist="Killing Joke", frequency=500)
     p = plan("apply", {"items": [{"source": "00 Inbox/Killing Joke - Wardance - 2005 Digital Remaster.mp3",
                                   "to": "Genres/Post-Punk & Dark Wave", "action": "move"}]})
     assert any("already in the library" in n for n in p.notes)
+    assert p.steps[0].dest.endswith("/Killing Joke - Wardance.mp3")   # named from the tags, remaster left out
 
 
 def test_replace_works_for_a_similar_spelling_too(env):
