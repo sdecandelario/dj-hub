@@ -16,6 +16,10 @@ import { MoveBar } from './library/MoveBar'
 import { GenrePicker, SessionPicker } from './library/FolderPickers'
 import { folderPath, GENRES, SESSIONS } from './library/paths'
 
+/** The URL names a sidebar section after its heading (`?section=genres`); the API calls it a kind (`genre`). */
+const SECTION_KIND: Record<string, string> = { inbox: 'inbox', rejected: 'rejected', genres: 'genre', sessions: 'session', unsorted: 'unsorted' }
+const sectionOf = (kind: string) => Object.keys(SECTION_KIND).find(s => SECTION_KIND[s] === kind) ?? ''
+
 const MATCH = { file: 'same file', name: 'same artist and title', similar: 'similar artist and title' }
 
 /** An Inbox song that is already in a genre or session folder. */
@@ -31,7 +35,7 @@ function InLibraryBadge({ copies }: { copies: NonNullable<LibraryFile['in_librar
 
 export default function Library() {
   const [params, setParams] = useSearchParams()
-  const kind = params.get('kind') ?? ''
+  const kind = SECTION_KIND[params.get('section') ?? ''] ?? ''
   const folder = params.get('folder') ?? ''
   const selected = Number(params.get('file')) || null
   const [search, setSearch] = useState('')
@@ -74,7 +78,7 @@ export default function Library() {
       setDiscarding(keep)
     }
   }
-  const pick = (k: string, f: string) => { setGenres({}); setSessions({}); setReplacing({}); setDiscarding({}); setEdits({}); setChecked(new Map()); setParams(k ? { kind: k, ...(f && { folder: f }) } : {}) }
+  const pick = (k: string, f: string) => { setGenres({}); setSessions({}); setReplacing({}); setDiscarding({}); setEdits({}); setChecked(new Map()); setParams(k ? { section: sectionOf(k), ...(f && { folder: f }) } : {}) }
   const select = (id: number | null) => {
     const next = new URLSearchParams(params)
     if (id) next.set('file', String(id)); else next.delete('file')
