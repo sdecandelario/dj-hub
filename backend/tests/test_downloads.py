@@ -106,6 +106,22 @@ class Grouping(unittest.TestCase):
         self.assertIn(['Special Interest - Street Pulse Beat [Boy Harsher Remix].mp3'], groups)
         self.assertIn(['Other Band - El Que.mp3'], groups)
 
+    def test_title_tag_that_repeats_the_artist_groups_and_names_without_it(self):
+        doubled = item('Los Chunguitos - Me Sabe A Humo (1974) (1).mp3', tag_artist='Los Chunguitos',
+                       tag_title='Los Chunguitos - Me Sabe A Humo (1974)')
+        items = [doubled, item('036 - Los Chunguitos - Me sabe a humo.mp3')]
+        [song] = rd.build_songs(items, {})
+        self.assertEqual(len(song['versions']), 2)
+        self.assertEqual(song['song'].lower(), 'los chunguitos - me sabe a humo')
+        kept = next(v for v in song['versions'] if v['path'] == doubled['path'])
+        self.assertEqual(rd.inbox_name(song, kept), ('Los Chunguitos', 'Me Sabe A Humo (1974)'))
+
+    def test_artist_prefix_is_only_dropped_when_it_is_the_artist(self):
+        self.assertEqual(names.strip_artist_prefix('The Cure', 'the cure - Lullaby'), 'Lullaby')
+        self.assertEqual(names.strip_artist_prefix('Boy Harsher', 'Pain - Live'), 'Pain - Live')
+        self.assertEqual(names.strip_artist_prefix('', 'A - B'), 'A - B')
+        self.assertEqual(names.strip_artist_prefix('Wire', 'Wire'), 'Wire')
+
     def test_build_songs_marks_other_names(self):
         items = [item('a.mp3', tag_artist='DAF', tag_title='El Que'),
                  item('b.mp3', tag_artist='Deutsch Amerikanische Freundschaft', tag_title='El Que'),
