@@ -50,6 +50,8 @@ export default function Playlists() {
     all: all.length,
   }
 
+  // Every missing song lacks a local file, so that column only appears in the other sections.
+  const showFile = filter !== 'missing'
   const q = search.toLowerCase()
   const rows = all.filter(t => {
     const ok = {
@@ -124,7 +126,7 @@ export default function Playlists() {
               <th><input type="checkbox" aria-label="Select all" disabled={!downloadable.length}
                 checked={!!downloadable.length && ticked.length === downloadable.length}
                 onChange={e => picked.setAll(downloadable.map(t => t.spotify_id), e.target.checked)} /></th>
-              <th>Artist</th><th>Title</th><th>Status</th><th>Local file or download</th>
+              <th>Artist</th><th>Title</th><th>Status</th>{showFile && <th>Local file or download</th>}
               <th>Projects</th>{tab === 'all' && <th>Playlists</th>}<th></th>
             </tr>
           </thead>
@@ -144,12 +146,12 @@ export default function Playlists() {
                 <td>{t.artists.join(', ')}</td>
                 <td><a href={`https://open.spotify.com/track/${t.spotify_id}`} target="_blank" rel="noreferrer">{t.title}</a></td>
                 <td><StatusBadge status={t.status} label={STATUS_LABEL[t.status]} /></td>
-                <td>
+                {showFile && <td>
                   {t.match && <><small title={t.match.path}>{t.match.relative_path}{t.match.note && ` · ${t.match.note}`}</small> <AnalyzeButton path={t.match.path} /></>}
                   {t.status !== 'have' && t.download && (
                     <div><Link to={`/downloads?song=${t.download.song_key}`}><Badge tone="accent">Download waiting</Badge></Link></div>
                   )}
-                </td>
+                </td>}
                 <td>{t.projects.map(p => <Badge key={p}>{p}</Badge>)}</td>
                 {tab === 'all' && <td><small>{t.playlists.join(', ')}</small></td>}
                 <td className="actions">
@@ -163,7 +165,7 @@ export default function Playlists() {
                 </td>
               </tr>
               {job && t.status !== 'have' && (
-                <tr><td colSpan={tab === 'all' ? 8 : 7}><DownloadPanel job={job} query={query} /></td></tr>
+                <tr><td colSpan={6 + Number(showFile) + Number(tab === 'all')}><DownloadPanel job={job} query={query} /></td></tr>
               )}
               </Fragment>
               )
