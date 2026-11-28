@@ -15,6 +15,7 @@ import datetime as dt
 import os
 import re
 import shutil
+import unicodedata
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
@@ -332,17 +333,20 @@ class _ApplyPlanner:
                              "a song keeps one genre (move it from its genre folder to change genre)")
         self.genres[fp] = after
 
-    @staticmethod
-    def _rename(item, source, kind, action):
-        """(file name, tags) for the destination: edited in the Inbox, the file gets the new name and tags."""
-        file_name = Path(source).name
-        if ("title" in item or "artist" in item) and kind == "inbox" and action == "move":
+    def _rename(self, item, source, current, kind, action):
+        """(file name, tags) for the destination. A move out of the Inbox names the file 'Artist - Title'
+        from its tags, or from the edited artist and title, which are then written to the tags."""
+        path = self.root / current
+        if kind != "inbox" or action != "move":
+            return path.name, {}
+        if "title" in item or "artist" in item:
             artist, title = (item.get("artist") or "").strip(), (item.get("title") or "").strip()
             if not title:
                 raise ValueError(f"{source}: the title cannot be empty")
-            return (track_file_name(artist, title, Path(source).suffix) or file_name,
+            return (track_file_name(artist, title, path.suffix) or path.name,
                     {"artist": artist or None, "title": title})
-        return file_name, {}
+        have = read_tags(path) if path.suffix.lower() == ".mp3" else {}
+        return track_file_name(have.get("artist"), have.get("title"), path.suffix) or path.name, {}
 
     def _discard_target(self, item):
         """Discard: the file goes to 00 Rejected/<Artist - Title>, like a version not chosen in Downloads."""
@@ -422,11 +426,12 @@ class _ApplyPlanner:
                                         f"already there: {existing[0] if existing else self.planned[(to, fp)]}"))
             return
         self._check_genre(source, fp, kind, folder, action, to_kind, to_name)
-        file_name, tags = self._rename(item, source, kind, action)
+        file_name, tags = self._rename(item, source, current, kind, action)
         dest = str(Path(to) / file_name)
         if ((self.root / dest).exists() and dest not in self.gone and dest not in replacing) \
                 or dest in self.planned.values():
-            raise ValueError(f"{source}: a different file named {Path(dest).name!r} already exists in {to}")
+            raise ValueError(f"{source}: a different file named {Path(dest).name!r} already exists in {to}"
+                             + ("; tick Replace to swap it" if kind == "inbox" else ""))
         self.planned[(to, fp)] = dest
         self._trash_replaced(source, replacing)
         if kind == "inbox" and to_kind == "genre" and not replacing:
@@ -585,46 +590,67 @@ def plan_intake(root, sources, tracks, picks):
 
 
 def plan_rename(root, tracks, items):
-    """Change artist and title of files in 00 Inbox: the file becomes 'Artist - Title.mp3'
-    and the ID3 tags are written to match.
+    """Name songs 'Artist - Title.ext' from their ID3 tags, writing new artist/title tags first when asked.
 
-    items: [{"source": rel path, "artist": str, "title": str}]. Only Inbox files, because a song
-    kept elsewhere may have copies, and copies must keep identical bytes."""
-    root = Path(root)
-    known = {t["path"]: t for t in tracks}
+    items: [{"source": rel path, optional "artist", optional "title"}]. A given key is written to the tags
+    (an empty artist removes it); without one the current tags are kept. In Genres and Sessions every copy
+    of the song (Rejected versions aside) gets the same tags and name, so copies stay byte-identical;
+    a 00 Inbox file is renamed alone.
+    A song whose new name is taken by another file is skipped and listed."""
+    known = {_nfc(t["path"]): t for t in tracks}   # macOS keeps accented names decomposed; plans may not
+    songs = by_song(tracks)
     plan = Plan("rename")
-    taken = set()
+    taken, seen = set(), set()
     for item in items:
         source = item.get("source", "")
-        track = known.get(source)
-        if track is None or track["kind"] != "inbox":
-            plan.problems.append(f"{source}: only files in 00 Inbox can be renamed here")
-            continue
-        path = Path(track["abs"])
-        title = (item.get("title") or "").strip()
-        if not title:
-            plan.problems.append(f"{source}: the title cannot be empty")
-            continue
-        has_artist = item.get("artist") is not None   # no artist key: keep the current artist tag
-        artist = (item["artist"] if has_artist else track["artist"] or "").strip()
-        name = track_file_name(artist, title, path.suffix) or path.name
-        dest = path.with_name(name)
-        clash = dest.exists() and dest != path and not _same_file(dest, path)
-        if clash or str(dest).casefold() in taken:
-            plan.problems.append(f"{source}: a file named {name!r} already exists in 00 Inbox")
-            continue
-        taken.add(str(dest).casefold())
-        tags = {"title": title}
-        if has_artist:
-            tags["artist"] = artist or None
-        if dest == path:
-            have = read_tags(path)
-            if have.get("title", "") == title and (not has_artist or have.get("artist", "") == artist):
-                continue
-            plan.steps.append(Step("tags", str(path), str(path), tags=tags))
-        else:
-            plan.steps.append(Step("move", str(path), str(dest), label="rename", tags=tags))
+        try:
+            plan.steps += _rename_song(item, known.get(_nfc(source)), songs, taken, seen)
+        except ValueError as error:
+            plan.problems.append(f"{source}: {error}")
     return plan
+
+
+def _nfc(text):
+    return unicodedata.normalize("NFC", str(text))
+
+
+def _name_key(path):
+    return _nfc(path).casefold()
+
+
+def _rename_song(item, track, songs, taken, seen):
+    """Steps for one item of `plan_rename`, or ValueError."""
+    if track is None or track["kind"] not in ("inbox", "genre", "session"):
+        raise ValueError("only songs in 00 Inbox, Genres or Sessions can be renamed")
+    edits = {key: (item[key] or "").strip() or None for key in ("artist", "title") if key in item}
+    if track["fp"] in seen and track["kind"] != "inbox":
+        if edits:
+            raise ValueError("the same song is listed twice")
+        return []   # another copy of a song already planned
+    if "title" in edits and not edits["title"]:
+        raise ValueError("the title cannot be empty")
+    copies = [track] if track["kind"] == "inbox" else sorted(active(songs[track["fp"]]), key=lambda c: c["path"])
+    have = read_tags(copies[0]["abs"])
+    edits = {k: v for k, v in edits.items() if (have.get(k) or None) != v}
+    artist = edits["artist"] if "artist" in edits else have.get("artist")
+    title = edits["title"] if "title" in edits else have.get("title")
+    if not title:
+        raise ValueError("no title tag to name the file from")
+    steps, dests = [], []
+    for copy in copies:
+        path = Path(copy["abs"])
+        name = track_file_name(artist, title, path.suffix) or path.name
+        dest = path if _nfc(name) == _nfc(path.name) else path.with_name(name)
+        if dest != path and ((dest.exists() and not _same_file(dest, path)) or _name_key(dest) in taken):
+            raise ValueError(f"a different file named {name!r} is already in {copy['folder']}; song skipped")
+        dests.append(dest)
+        if dest != path:
+            steps.append(Step("move", str(path), str(dest), label="rename", tags=dict(edits)))
+        elif edits:
+            steps.append(Step("tags", str(path), str(path), label="retag", tags=dict(edits)))
+    seen.add(track["fp"])
+    taken.update(_name_key(d) for d in dests)
+    return steps
 
 
 def plan_undo(root, trash, batch_label, ops):
@@ -695,37 +721,6 @@ def plan_tags(root, tracks, genre=False):
             continue
         for copy in sorted(copies, key=lambda c: c["path"]):
             plan.steps.append(Step("tags", copy["abs"], copy["abs"], tags=dict(wanted)))
-    return plan
-
-
-def plan_retag(root, tracks, items):
-    """Correct the artist or title tag of songs already sorted (only tags change, never the file name).
-
-    items: [{"source": rel path, "artist": str, "title": str}]; a missing key keeps that tag.
-    Every copy of the song gets the same edit, so copies stay byte-identical."""
-    known = {t["path"]: t for t in tracks}
-    songs = by_song(tracks)
-    plan = Plan("retag")
-    seen = set()
-    for item in items:
-        source = item.get("source", "")
-        track = known.get(source)
-        if track is None or track["kind"] not in ("genre", "session"):
-            plan.problems.append(f"{source}: not a song in Genres or Sessions")
-            continue
-        if track["fp"] in seen:
-            plan.problems.append(f"{source}: the same song is listed twice")
-            continue
-        seen.add(track["fp"])
-        wanted = {key: (item[key] or "").strip() or None for key in ("artist", "title") if key in item}
-        if wanted.get("title", "x") is None:
-            plan.problems.append(f"{source}: the title cannot be empty")
-            continue
-        copies = sorted(active(songs[track["fp"]]), key=lambda c: c["path"])
-        have = read_tags(copies[0]["abs"])
-        wanted = {k: v for k, v in wanted.items() if (have.get(k) or None) != v}
-        for copy in copies if wanted else []:
-            plan.steps.append(Step("tags", copy["abs"], copy["abs"], label="retag", tags=dict(wanted)))
     return plan
 
 

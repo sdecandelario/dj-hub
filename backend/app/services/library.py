@@ -1,5 +1,6 @@
 """Library state in the database, and the preview -> apply -> undo flow for file changes."""
 import threading
+import unicodedata
 from pathlib import Path
 
 from sqlalchemy import func, select
@@ -89,7 +90,8 @@ def register_file(session, path, area):
 
 def make_plan(session, kind, payload):
     """Plan without storing it (dry run). payload depends on kind:
-    apply: {"items": [...]}, remove: {"paths": [...]}, intake: {"picks": [...]}, undo: {"batch_id": id}."""
+    apply: {"items": [...]}, remove: {"paths": [...]}, intake: {"picks": [...]}, undo: {"batch_id": id},
+    rename: {"items": [...]} or {"paths": [...]}."""
     cfg = get_config()
     if kind == "undo":
         target = session.get(Batch, payload.get("batch_id"))
@@ -109,9 +111,13 @@ def make_plan(session, kind, payload):
     if kind == "remove":
         return lib.plan_remove(cfg.root, cfg.trash, tracks, payload.get("paths") or [])
     if kind == "rename":
-        return lib.plan_rename(cfg.root, tracks, payload.get("items") or [])
-    if kind == "retag":
-        return lib.plan_retag(cfg.root, tracks, payload.get("items") or [])
+        items = payload.get("items")
+        if items is None:   # {"paths": [...]}: songs in these files or folders, by default every sorted song
+            paths = [unicodedata.normalize("NFC", p.rstrip("/")) for p in payload.get("paths") or []]
+            nfc = lambda t: unicodedata.normalize("NFC", t["path"])
+            items = [{"source": t["path"]} for t in tracks if t["kind"] in ("genre", "session")
+                     and (not paths or any(nfc(t) == p or nfc(t).startswith(p + "/") for p in paths))]
+        return lib.plan_rename(cfg.root, tracks, items)
     if kind == "tags":
         return lib.plan_tags(cfg.root, tracks, genre=bool(payload.get("genre")))
     if kind == "intake":
@@ -131,7 +137,7 @@ def preview(session, kind, payload, label=""):
 
 
 KIND_TITLES = {"apply": "Library change", "remove": "Send to Trash", "intake": "Downloads to Inbox/Rejected",
-               "tags": "Fix tags", "retag": "Correct tags", "rename": "Rename files", "undo": "Undo"}
+               "tags": "Fix tags", "rename": "Rename and retag", "undo": "Undo"}
 
 
 def default_label(kind, plan):

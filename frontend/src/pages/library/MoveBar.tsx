@@ -24,6 +24,10 @@ export function MoveBar({ tree, files, onClear }: { tree: Tree; files: LibraryFi
         onClick={() => startJob('analyze', { paths: files.map(f => f.path) })}>
         Analyze {files.length}
       </button>
+      <button className="small" title="Name each song 'Artist - Title' from its tags; every copy gets the new name"
+        onClick={() => batch.plan('rename', { items: files.map(f => ({ source: f.rel_path })) })}>
+        Rename to tags
+      </button>
       <span className="spacer" />
       <select value={action} onChange={e => setAction(e.target.value as 'move' | 'copy')}>
         <option value="move">Move</option>

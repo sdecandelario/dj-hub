@@ -130,7 +130,11 @@ def cmd_fix_tags(args):
 
 
 def cmd_retag(args):
-    run_change("retag", {"items": _load(args.plan)}, args.apply)
+    run_change("rename", {"items": _load(args.plan)}, args.apply)
+
+
+def cmd_rename_files(args):
+    run_change("rename", {"paths": args.paths}, args.apply)
 
 
 def cmd_intake(args):
@@ -287,10 +291,14 @@ def main(argv=None):
     p.add_argument("--genre", action="store_true", help="also set the genre tag to the genre folder name")
     p.add_argument("--apply", action="store_true")
     p.set_defaults(func=cmd_fix_tags)
-    p = sub.add_parser("retag", help="correct artist/title tags of sorted songs from a plan file (tags only)")
+    p = sub.add_parser("retag", help="correct artist/title tags from a plan file; every copy is renamed to match")
     p.add_argument("plan")
     p.add_argument("--apply", action="store_true")
     p.set_defaults(func=cmd_retag)
+    p = sub.add_parser("rename-files", help="name sorted songs 'Artist - Title' from their tags (every copy)")
+    p.add_argument("paths", nargs="*", help="files or folders, relative to the root (default: all of Genres and Sessions)")
+    p.add_argument("--apply", action="store_true")
+    p.set_defaults(func=cmd_rename_files)
     p = sub.add_parser("intake", help="move reviewed downloads (picks JSON) to 00 Inbox / 00 Rejected")
     p.add_argument("picks")
     p.add_argument("--apply", action="store_true")
