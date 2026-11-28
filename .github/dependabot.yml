@@ -9,8 +9,6 @@ updates:
     groups:
       actions:
         patterns: ["*"]
-    commit-message:
-      prefix: "Bump"
 
   - package-ecosystem: uv
     directory: /backend
@@ -19,8 +17,6 @@ updates:
     groups:
       backend:
         update-types: [minor, patch]
-    commit-message:
-      prefix: "Bump"
 
   - package-ecosystem: npm
     directory: /frontend
@@ -29,5 +25,3 @@ updates:
     groups:
       frontend:
         update-types: [minor, patch]
-    commit-message:
-      prefix: "Bump"
