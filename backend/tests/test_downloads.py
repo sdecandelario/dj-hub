@@ -165,6 +165,31 @@ class Suggestion(unittest.TestCase):
         self.assertTrue(edit['other_edit'])
         self.assertIn('From a compilation', compilation['warnings'])
 
+    def test_much_quieter_version_is_not_suggested(self):
+        # Les Savy Fav - Let's Get Out of Here: same master, one copy turned down ~10 LU.
+        quiet = item('04 - Lets Get Out of Here.mp3', integrated_lufs=-17.4, true_peak_dbtp=-10.3, hf_gap_19k_db=71.0)
+        loud = item('Les Savy Fav - Root for Ruin - 04.mp3', integrated_lufs=-6.9, true_peak_dbtp=0.2, hf_gap_19k_db=73.0)
+        self.assertEqual(rd.annotate_group([quiet, loud]), loud['path'])
+        self.assertIn('10.5 LU quieter than another version', quiet['warnings'])
+        self.assertFalse(any('quieter' in w for w in loud['warnings']))
+
+    def test_loudness_counts_before_small_peak_overs(self):
+        clean = item('a.mp3', integrated_lufs=-17.0, true_peak_dbtp=-8.0)
+        clipping = item('b.mp3', integrated_lufs=-7.0, true_peak_dbtp=1.5)
+        self.assertEqual(rd.annotate_group([clean, clipping]), clipping['path'])
+
+    def test_small_level_differences_and_unmeasured_loudness_do_not_count(self):
+        a = item('a.mp3', integrated_lufs=-10.0, album='Album')
+        b = item('b.mp3', integrated_lufs=-7.0)
+        c = item('c.mp3')
+        self.assertEqual(rd.annotate_group([a, b, c]), a['path'])
+        self.assertFalse(any('quieter' in w for i in (a, b, c) for w in i['warnings']))
+
+    def test_loudest_reference_ignores_transcodes(self):
+        fake = item('fake.mp3', integrated_lufs=-5.0, hf_gap_19k_db=100.0)
+        real = item('real.mp3', integrated_lufs=-12.0)
+        self.assertEqual(rd.annotate_group([fake, real]), real['path'])
+        self.assertFalse(any('quieter' in w for w in real['warnings']))
 
     def test_only_mp3_is_valid(self):
         mp3 = item('ok.mp3', bitrate_kbps=192)
