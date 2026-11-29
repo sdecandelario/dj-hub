@@ -19,6 +19,7 @@ export type Context = {
 }
 
 const PEAK_CEILING = -1      // dBTP: headroom target when raising gain
+const LOUD_TARGET = -10      // LUFS: loud sections below this are too quiet for the club, whatever the library median is
 const TRANSCODE_GAP_DB = 85
 
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
@@ -75,6 +76,14 @@ export function judge(row: Measurement, ctx: Context): Verdict {
     } else if (Math.abs(delta) > 3) {
       add('check', `${Math.abs(delta).toFixed(1)} LU ${delta < 0 ? 'quieter' : 'louder'} than the library`, `Set the trim to ${db(trim)} dB.`)
     }
+  }
+
+  if (ok && num(row.loud_lufs) && row.loud_lufs < LOUD_TARGET) {
+    const needed = LOUD_TARGET - row.loud_lufs
+    const room = Math.max(0, PEAK_CEILING - peak)
+    add('check', `Too quiet: loud sections at ${row.loud_lufs.toFixed(1)} LUFS, ${needed.toFixed(1)} LU below the ${LOUD_TARGET} LUFS target`,
+      room >= needed ? `Set the trim to ${db(needed)} dB.`
+        : `Set the trim to ${db(needed)} dB; peaks would pass ${PEAK_CEILING} dBTP, so watch the master meter or look for a louder master.`)
   }
 
   if (ok && peak > 3) add('check', `True peak ${db(peak, 2)} dBTP`, 'Listen for distortion; common in loud MP3s, so only act if you hear it.')
