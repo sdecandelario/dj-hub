@@ -33,13 +33,21 @@ type Measured = Pick<Version, 'duration_seconds' | 'codec' | 'bitrate_kbps' | 'i
   | 'loudness_range_lu' | 'hf_gap_19k_db'>
 
 /** The measurement columns shared by a downloaded version and a library copy. */
-function StatCells({ v, median, hfTitle }: { v: Measured; median: number | null; hfTitle?: boolean }) {
-  const delta = median !== null && v.integrated_lufs !== null ? v.integrated_lufs - median : null
+type Reference = { lufs: number; label: string; short: string } | null
+
+function StatCells({ v, reference, hfTitle }: { v: Measured; reference: Reference; hfTitle?: boolean }) {
+  const delta = reference && v.integrated_lufs !== null ? v.integrated_lufs - reference.lufs : null
   return (
     <>
       <td className="num">{duration(v.duration_seconds)}</td>
       <td className="num">{isLossless(v.codec) ? <Badge tone="ok">{v.codec}</Badge> : `${v.bitrate_kbps ?? '—'} kbps`}</td>
-      <td className="num">{num(v.integrated_lufs)}<br /><small>{delta === null ? '' : `${signed(delta)} vs lib`}</small></td>
+      <td className="num">{num(v.integrated_lufs)}<br /><small title={reference ? `Compared with ${reference.label}` : undefined}>
+        {delta === null || !reference ? '' : Math.abs(delta) < 0.05 ? `= ${reference.short}` : (
+          <span style={{ color: delta > 0 ? 'var(--ok)' : 'var(--danger)' }}
+            aria-label={`${Math.abs(delta).toFixed(1)} dB ${delta > 0 ? 'louder' : 'quieter'} than ${reference.short}`}>
+            {delta > 0 ? '▲' : '▼'} {Math.abs(delta).toFixed(1)} dB vs {reference.short}
+          </span>
+        )}</small></td>
       <td className="num">{num(v.true_peak_dbtp)}</td>
       <td className="num">{num(v.loudness_range_lu)}</td>
       <td className="num" title={hfTitle ? 'Level difference between the full signal and above 19.5 kHz. Lower means more detail.' : undefined}>
@@ -50,8 +58,8 @@ function StatCells({ v, median, hfTitle }: { v: Measured; median: number | null;
 }
 
 /** A library copy shown under the downloads, to compare and listen. */
-function LibraryRow({ song, v, median, player }: {
-  song: Song; v: LibraryVersion; median: number | null; player: Player
+function LibraryRow({ song, v, reference, player }: {
+  song: Song; v: LibraryVersion; reference: Reference; player: Player
 }) {
   return (
     <tr className="library-row">
@@ -65,13 +73,13 @@ function LibraryRow({ song, v, median, player }: {
         <small>{v.rel_path}</small>
         {v.warnings.length > 0 && <ul className="warnings">{v.warnings.map(w => <li key={w}>{w}</li>)}</ul>}
       </td>
-      <StatCells v={v} median={median} />
+      <StatCells v={v} reference={reference} />
     </tr>
   )
 }
 
-function VersionRow({ song, v, median, kept, onKeep, player }: {
-  song: Song; v: Version; median: number | null; kept: boolean; onKeep: () => void; player: Player
+function VersionRow({ song, v, reference, kept, onKeep, player }: {
+  song: Song; v: Version; reference: Reference; kept: boolean; onKeep: () => void; player: Player
 }) {
   return (
     <tr className={`${kept ? 'kept' : ''} ${song.suggested === v.path ? 'suggested' : ''} ${v.invalid ? 'invalid' : ''}`}>
@@ -97,7 +105,7 @@ function VersionRow({ song, v, median, kept, onKeep, player }: {
         {v.same_audio_as.length > 0 && <> <Badge title={v.same_audio_as.join(', ')}>Same audio, other tags</Badge></>}
         {v.warnings.length > 0 && <ul className="warnings">{v.warnings.map(w => <li key={w}>{w}</li>)}</ul>}
       </td>
-      <StatCells v={v} median={median} hfTitle />
+      <StatCells v={v} reference={reference} hfTitle />
     </tr>
   )
 }
@@ -134,6 +142,11 @@ export function SongCard({ song, median, player, onDecide, highlight }: {
   const keptPath = d?.choice === 'keep' ? d.keep_path : null
   const pick = song.versions.find(v => v.path === (keptPath ?? song.suggested))
   const invalid = song.versions.filter(v => v.invalid).length
+  // Compare with this song's library copy; without one, with the median of the whole library.
+  const libraryLufs = song.library_versions?.find(v => v.integrated_lufs !== null)?.integrated_lufs ?? null
+  const reference: Reference = libraryLufs !== null
+    ? { lufs: libraryLufs, label: 'the library copy of this song', short: 'library copy' }
+    : median !== null ? { lufs: median, label: 'the median of the whole library', short: 'library median' } : null
   return (
     <div ref={ref} className={`song${d ? ' decided' : ''}`} style={highlight ? { borderColor: 'var(--accent)' } : undefined}>
       <header>
@@ -178,11 +191,11 @@ export function SongCard({ song, median, player, onDecide, highlight }: {
           </thead>
           <tbody>
             {song.versions.map(v => (
-              <VersionRow key={v.path} song={song} v={v} median={median} kept={keptPath === v.path}
+              <VersionRow key={v.path} song={song} v={v} reference={reference} kept={keptPath === v.path}
                 onKeep={() => onDecide('keep', v.path)} player={player} />
             ))}
             {song.library_versions?.map(v => (
-              <LibraryRow key={v.path} song={song} v={v} median={median} player={player} />
+              <LibraryRow key={v.path} song={song} v={v} reference={reference} player={player} />
             ))}
           </tbody>
         </table>
