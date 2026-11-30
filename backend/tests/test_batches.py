@@ -70,14 +70,18 @@ def test_remove_goes_to_trash_and_protects_the_only_genre_copy(env):
     assert (env.root / "Sessions" / "Party" / "Front 242 - Headhunter.mp3").exists()
 
 
-def test_delete_everywhere_sends_every_copy_to_the_trash_and_lists_the_extras(env):
+def test_delete_everywhere_sends_every_copy_to_the_trash_and_tables_the_song(env):
     genre = fake_audio(env.root / "Genres" / "EBM & Industrial" / "Front 242 - Headhunter.mp3")
     party = fake_audio(env.root / "Sessions" / "Party" / "Front 242 - Headhunter.mp3")
     other = fake_audio(env.root / "Genres" / "EBM & Industrial" / "DAF - Kebab.mp3", b"other")
+    with session_scope() as s:
+        library.sync_library(s)
     p = plan("remove", {"paths": ["Genres/EBM & Industrial/Front 242 - Headhunter.mp3"], "everywhere": True})
     assert not p.problems and len(p.runnable()) == 2
-    assert any("Sessions/Party/Front 242 - Headhunter.mp3" in n and "another copy" in n for n in p.notes)
     batch = preview("remove", {"paths": ["Genres/EBM & Industrial/Front 242 - Headhunter.mp3"], "everywhere": True})
+    with session_scope() as s:
+        songs = library.batch_dict(s, s.get(Batch, batch))["songs"]
+    assert [(x["title"], x["genres"], x["sessions"]) for x in songs] == [("Headhunter", ["EBM & Industrial"], ["Party"])]
     library.apply(session_scope, batch)
     assert not genre.exists() and not party.exists() and other.exists()
     library.apply(session_scope, preview("undo", {"batch_id": batch}))

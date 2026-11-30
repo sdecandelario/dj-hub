@@ -319,11 +319,27 @@ def batch_dict(session, batch, with_ops=False):
         "plan": batch.plan, "root": str(get_config().root),
         "can_undo": batch.status in ("applied", "partial") and batch.kind != "undo",
     }
+    if batch.kind == "remove" and batch.status == "preview":
+        out["songs"] = removal_songs(session, batch.plan)
     if with_ops:
         out["ops"] = [{"seq": o.seq, "action": o.action, "label": o.label, "source": o.source, "dest": o.dest}
                       for o in session.scalars(select(FileOp).where(FileOp.batch_id == batch.id)
                                                .order_by(FileOp.seq)).all()]
     return out
+
+
+def removal_songs(session, plan):
+    """The songs a remove batch sends to the Trash, one row each: artist, song and the folders that lose a copy."""
+    paths = [step["source"] for step in plan["steps"] if step.get("label") == "trash"]
+    rows = session.scalars(select(File).where(File.path.in_(paths))).all() if paths else []
+    songs = {}
+    for r in rows:
+        key = lib.match_key(r.artist, r.title) if r.title else r.quick_fp or r.path
+        song = songs.setdefault(key, {"artist": r.artist or "", "title": r.title or Path(r.path).stem,
+                                      "genres": set(), "sessions": set(), "other": set()})
+        song[{"genre": "genres", "session": "sessions"}.get(r.kind, "other")].add(r.folder or r.kind)
+    out = [{**song, **{k: sorted(song[k]) for k in ("genres", "sessions", "other")}} for song in songs.values()]
+    return sorted(out, key=lambda x: (x["artist"].lower(), x["title"].lower()))
 
 
 def rel(path):
