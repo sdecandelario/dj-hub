@@ -134,7 +134,24 @@ export function BatchProvider({ children }: { children: ReactNode }) {
                       <ul style={{ margin: 0, paddingLeft: 18 }}>{batch.plan.notes.map(n => <li key={n}>{n}</li>)}</ul>
                     </div>
                   )}
-                  {groupSteps(batch.root, batch.plan.steps).map(([title, steps]) => (
+                  {batch.songs && batch.songs.length > 0 && (
+                    <div className="table-wrap" style={{ maxHeight: 360, marginBottom: 12 }}>
+                      <table>
+                        <thead><tr><th>Artist</th><th>Song</th><th>Genre folder</th><th>Session folder</th>
+                          {batch.songs.some(x => x.other.length > 0) && <th>Other</th>}</tr></thead>
+                        <tbody>
+                          {batch.songs.map(x => (
+                            <tr key={`${x.artist}|${x.title}`}>
+                              <td>{x.artist || '—'}</td><td>{x.title}</td>
+                              <td>{x.genres.join(', ') || '—'}</td><td>{x.sessions.join(', ') || '—'}</td>
+                              {batch.songs!.some(y => y.other.length > 0) && <td>{x.other.join(', ') || '—'}</td>}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                  {groupSteps(batch.root, batch.plan.steps).filter(() => !batch.songs?.length).map(([title, steps]) => (
                     <div className="group" key={title}>
                       <h4>{title} ({steps.length})</h4>
                       <ul>{steps.map(s => (

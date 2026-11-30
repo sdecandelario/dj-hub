@@ -75,6 +75,8 @@ export type Batch = {
   can_undo: boolean
   plan: { kind: string; steps: Step[]; problems: string[]; notes: string[] }
   ops?: { seq: number; action: string; label: string; source: string; dest: string }[]
+  /** Remove previews: one row per song that loses copies. */
+  songs?: { artist: string; title: string; genres: string[]; sessions: string[]; other: string[] }[]
   steps?: number
 }
 

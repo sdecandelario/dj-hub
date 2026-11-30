@@ -479,7 +479,6 @@ def plan_remove(root, trash, tracks, paths, everywhere=False):
                 if other not in named:
                     named.add(other)
                     expanded.append(other)
-                    plan.notes.append(f"{other}: another copy of {rel}, also sent to the Trash")
     for rel in dict.fromkeys(expanded):   # a file listed twice (or inside a listed folder) is planned once
         if rel not in fp_of:
             plan.problems.append(f"not a library audio file: {rel}")
