@@ -82,6 +82,7 @@ def test_delete_everywhere_sends_every_copy_to_the_trash_and_tables_the_song(env
     with session_scope() as s:
         songs = library.batch_dict(s, s.get(Batch, batch))["songs"]
     assert [(x["title"], x["genres"], x["sessions"]) for x in songs] == [("Headhunter", ["EBM & Industrial"], ["Party"])]
+    assert sorted(songs[0]["paths"]) == sorted([str(genre), str(party)])
     library.apply(session_scope, batch)
     assert not genre.exists() and not party.exists() and other.exists()
     library.apply(session_scope, preview("undo", {"batch_id": batch}))
@@ -677,3 +678,13 @@ def test_songs_view_groups_copies_by_song(env, client):
     rows = client.get("/api/library/songs").json()
     assert [(r["title"], r["genres"], r["sessions"]) for r in rows] == [
         ("Headhunter", ["EBM & Industrial"], ["Party"]), ("Situation", ["Synth-Pop & New Wave"], [])]
+
+
+def test_unticked_songs_are_dropped_from_the_preview(env):
+    one = fake_audio(env.root / "Genres" / "EBM & Industrial" / "DAF - Kebab.mp3", b"1")
+    two = fake_audio(env.root / "Genres" / "EBM & Industrial" / "DAF - Verlier.mp3", b"2")
+    batch = preview("remove", {"paths": [str(p.relative_to(env.root)) for p in (one, two)], "everywhere": True})
+    with session_scope() as s:
+        library.drop_steps(s, batch, [str(two)])
+    library.apply(session_scope, batch)
+    assert not one.exists() and two.exists()

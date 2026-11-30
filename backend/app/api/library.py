@@ -192,6 +192,19 @@ def discard(batch_id: int, session=Depends(get_session, scope="function")):
     return {"ok": True}
 
 
+class DropBody(BaseModel):
+    paths: list[str]
+
+
+@router.post("/batches/{batch_id}/drop")
+def drop(batch_id: int, body: DropBody, session=Depends(get_session, scope="function")):
+    try:
+        library.drop_steps(session, batch_id, body.paths)
+    except library.BatchError as exc:
+        raise HTTPException(409, str(exc))
+    return {"ok": True}
+
+
 @router.post("/batches/{batch_id}/undo")
 def undo_preview(batch_id: int, session=Depends(get_session, scope="function")):
     try:

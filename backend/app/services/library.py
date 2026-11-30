@@ -305,6 +305,16 @@ def recover_batches(session):
     return len(stuck)
 
 
+def drop_steps(session, batch_id, sources):
+    """Take files out of a previewed batch (songs unticked in the dialog) before it is applied."""
+    batch = session.get(Batch, batch_id)
+    if batch is None or batch.status != "preview":
+        raise BatchError("Only a previewed batch can change")
+    plan = dict(batch.plan)
+    plan["steps"] = [step for step in plan["steps"] if step["source"] not in set(sources)]
+    batch.plan = plan
+
+
 def discard(session, batch_id):
     batch = session.get(Batch, batch_id)
     if batch and batch.status == "preview":
@@ -336,7 +346,8 @@ def removal_songs(session, plan):
     for r in rows:
         key = lib.match_key(r.artist, r.title) if r.title else r.quick_fp or r.path
         song = songs.setdefault(key, {"artist": r.artist or "", "title": r.title or Path(r.path).stem,
-                                      "genres": set(), "sessions": set(), "other": set()})
+                                      "genres": set(), "sessions": set(), "other": set(), "paths": []})
+        song["paths"].append(r.path)
         song[{"genre": "genres", "session": "sessions"}.get(r.kind, "other")].add(r.folder or r.kind)
     out = [{**song, **{k: sorted(song[k]) for k in ("genres", "sessions", "other")}} for song in songs.values()]
     return sorted(out, key=lambda x: (x["artist"].lower(), x["title"].lower()))
