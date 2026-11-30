@@ -92,7 +92,7 @@ def _mark_already_in_library(session, out, inbox_rows):
                         for o in copies:
                             hits.setdefault(o.path, (o, "similar"))
         entry["in_library"] = [
-            {"rel_path": o.rel_path, "kind": o.kind, "folder": o.folder, "match": match,
+            {"id": o.id, "rel_path": o.rel_path, "kind": o.kind, "folder": o.folder, "match": match,
              "integrated_lufs": (loudness.get(o.path) or {}).get("integrated_lufs")}
             for o, match in hits.values()]
 

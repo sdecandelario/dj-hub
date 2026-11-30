@@ -236,6 +236,12 @@ export default function Library() {
                           onChange={e => setEdits({ ...edits, [f.rel_path]: { ...edits[f.rel_path], title: e.target.value } })} />
                         {f.genre_tag && <> <small className="muted">{f.genre_tag}</small></>}
                         {!!f.in_library?.length && <> <InLibraryBadge copies={f.in_library} /></>}
+                        {f.in_library?.map(c => (
+                          <div key={c.id}><small className="muted" title={c.rel_path}>
+                            <PlayButton player={player} track={{ song: String(f.id), file: c.id, title: `${f.title || f.name} (library)`, name: c.rel_path }} />{' '}
+                            Library copy: {c.folder}{c.integrated_lufs != null && ` · ${c.integrated_lufs.toFixed(1)} LUFS`}
+                          </small></div>
+                        ))}
                       </td>
                     </>) : (<>
                       <td>{f.artist || <span className="muted">—</span>}</td>
