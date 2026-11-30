@@ -662,3 +662,14 @@ def test_a_replacement_can_get_session_copies_but_a_discarded_file_cannot(env):
         ("", "Genres/EBM & Industrial/DAF - Kebab.mp3"), ("", "Sessions/Party/DAF - Kebab.mp3"),
         ("", "00 Rejected/Yazoo - Situation/Yazoo - Situation.mp3")]
     assert len(p.problems) == 1 and "give the song a genre" in p.problems[0]
+
+
+def test_songs_view_groups_copies_by_song(env, client):
+    fake_audio(env.root / "Genres" / "EBM & Industrial" / "Front 242 - Headhunter.mp3")
+    fake_audio(env.root / "Sessions" / "Party" / "Front 242 - Headhunter.mp3")
+    fake_audio(env.root / "Genres" / "Synth-Pop & New Wave" / "Yazoo - Situation.mp3", b"y")
+    with session_scope() as s:
+        library.sync_library(s)
+    rows = client.get("/api/library/songs").json()
+    assert [(r["title"], r["genres"], r["sessions"]) for r in rows] == [
+        ("Headhunter", ["EBM & Industrial"], ["Party"]), ("Situation", ["Synth-Pop & New Wave"], [])]
