@@ -9,7 +9,7 @@ from ..config import get_config
 from ..core import library as lib
 from ..db import session_scope
 from ..jobs import handler
-from ..models import Batch, Decision, File, FileOp, Playlist, now
+from ..models import Batch, Decision, File, FileOp, Measurement, Playlist, now
 from . import discovery, playlists, settings
 
 _apply_lock = threading.Lock()
@@ -219,6 +219,7 @@ def apply(session_factory, batch_id):
                     if decision and paths and all(p in moved for p in paths):
                         decision.applied_batch_id = batch.id
             follow_moves(session, batch_id)
+            carry_measurements(session, batch_id)
             sync_library(session)
             result = {"id": batch.id, "status": batch.status, "error": batch.error, "done": state["done"],
                       "kind": batch.kind, "warnings": warnings, "replaced": _replaced(batch.kind, plan, moved)}
@@ -267,6 +268,29 @@ def follow_moves(session, batch_id):
         if session.scalar(select(File).where(File.path == op.dest)) is None:
             row.path = op.dest
             session.flush()
+
+
+CARRIED = ("integrated_lufs", "true_peak_dbtp", "loudness_range_lu", "duration_seconds", "codec", "error")
+
+
+def carry_measurements(session, batch_id):
+    """A moved or copied song keeps its loudness: the newest good measurement of the source path is copied to
+    the destination path (a tag write changes the bytes, so the hash can no longer find it). Follows the
+    batch's log in order, so a file moved twice keeps it. Nothing is measured again."""
+    ops = session.scalars(select(FileOp).where(FileOp.batch_id == batch_id, FileOp.action.in_(["move", "copy"]))
+                          .order_by(FileOp.seq)).all()
+    for op in ops:
+        if not Path(op.dest).exists():
+            continue
+        known = session.scalar(select(Measurement.id).where(Measurement.path == op.dest, Measurement.status == "OK"))
+        source = session.scalar(select(Measurement).where(Measurement.path == op.source, Measurement.status == "OK")
+                                .order_by(Measurement.id.desc()))
+        if known is None and source is not None:
+            copy = Measurement(path=op.dest, measured_at=source.measured_at, full=source.full, origin="reused",
+                               status=source.status, extra=source.extra,
+                               **{k: getattr(source, k) for k in CARRIED})
+            session.add(copy)
+    session.flush()
 
 
 def recover_batches(session):
