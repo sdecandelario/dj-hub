@@ -28,6 +28,10 @@ export function MoveBar({ tree, files, onClear }: { tree: Tree; files: LibraryFi
         onClick={() => batch.plan('rename', { items: files.map(f => ({ source: f.rel_path })) })}>
         Rename to tags
       </button>
+      <button className="small danger" title="Send these songs, and every copy of them in genres, sessions and the Inbox, to the Trash (you see the full list first; undo restores them)"
+        onClick={() => batch.plan('remove', { paths: files.map(f => f.rel_path), everywhere: true })}>
+        Delete {files.length}
+      </button>
       <span className="spacer" />
       <select value={action} onChange={e => setAction(e.target.value as 'move' | 'copy')}>
         <option value="move">Move</option>
