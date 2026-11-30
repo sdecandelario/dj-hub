@@ -31,6 +31,8 @@ export function BatchProvider({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState(false)
   const [applied, setApplied] = useState(0)
   const [result, setResult] = useState<ApplyResult | null>(null)
+  // Songs unticked in a remove preview (index into batch.songs): they are dropped before applying.
+  const [spared, setSpared] = useState<Set<number>>(new Set())
   const client = useQueryClient()
 
   const preview = useCallback(async (make: () => Promise<Batch>) => {
@@ -38,7 +40,9 @@ export function BatchProvider({ children }: { children: ReactNode }) {
     setResult(null)
     setBusy(true)
     try {
-      setBatch(await make())
+      const next = await make()
+      setSpared(new Set())
+      setBatch(next)
     } catch (e) {
       setBatch(null)
       setError(e instanceof Error ? e.message : String(e))
@@ -62,6 +66,8 @@ export function BatchProvider({ children }: { children: ReactNode }) {
     setBusy(true)
     setError('')
     try {
+      const dropped = (batch.songs ?? []).flatMap((x, i) => (spared.has(i) ? x.paths : []))
+      if (dropped.length) await api.post(`/batches/${batch.id}/drop`, { paths: dropped })
       setResult(await api.post<ApplyResult>(`/batches/${batch.id}/apply`))
       setApplied(n => n + 1)
       for (const key of ['files', 'tree', 'summary', 'downloads', 'batches', 'file', 'playlists', 'tracks']) {
@@ -101,7 +107,8 @@ export function BatchProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- re-run only when the dialog opens or closes
   }, [open])
 
-  const runnable = batch ? batch.plan.steps.filter(s => s.action !== 'skip') : []
+  const unticked = new Set((batch?.songs ?? []).flatMap((x, i) => (spared.has(i) ? x.paths : [])))
+  const runnable = batch ? batch.plan.steps.filter(s => s.action !== 'skip' && !unticked.has(s.source)) : []
   const skipped = batch ? batch.plan.steps.filter(s => s.action === 'skip') : []
 
   return (
@@ -137,11 +144,13 @@ export function BatchProvider({ children }: { children: ReactNode }) {
                   {batch.songs && batch.songs.length > 0 && (
                     <div className="table-wrap" style={{ maxHeight: 360, marginBottom: 12 }}>
                       <table>
-                        <thead><tr><th>Artist</th><th>Song</th><th>Genre folder</th><th>Session folder</th>
+                        <thead><tr><th></th><th>Artist</th><th>Song</th><th>Genre folder</th><th>Session folder</th>
                           {batch.songs.some(x => x.other.length > 0) && <th>Other</th>}</tr></thead>
                         <tbody>
-                          {batch.songs.map(x => (
-                            <tr key={`${x.artist}|${x.title}`}>
+                          {batch.songs.map((x, i) => (
+                            <tr key={`${x.artist}|${x.title}`} className={spared.has(i) ? 'muted' : undefined}>
+                              <td><input type="checkbox" checked={!spared.has(i)} aria-label={`Delete ${x.artist} ${x.title}`}
+                                onChange={() => setSpared(prev => { const next = new Set(prev); if (!next.delete(i)) next.add(i); return next })} /></td>
                               <td>{x.artist || '—'}</td><td>{x.title}</td>
                               <td>{x.genres.join(', ') || '—'}</td><td>{x.sessions.join(', ') || '—'}</td>
                               {batch.songs!.some(y => y.other.length > 0) && <td>{x.other.join(', ') || '—'}</td>}
