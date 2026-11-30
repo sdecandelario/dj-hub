@@ -484,14 +484,11 @@ def plan_remove(root, trash, tracks, paths, everywhere=False):
             plan.problems.append(f"not a library audio file: {rel}")
             continue
         kind, _ = classify(Path(rel))
-        if kind == "genre" and everywhere:
-            plan.notes.append(f"{rel}: if Rekordbox already imported it, it will show as missing")
-        elif kind == "genre":
+        if kind == "genre" and not everywhere:
             left = [c for c in songs[fp_of[rel]] if c["kind"] == "genre" and c["path"] not in removed]
             if len(left) < 2:
                 plan.problems.append(f"{rel}: this is the song's only genre copy; move it to another genre instead")
                 continue
-            plan.notes.append(f"{rel}: if Rekordbox already imported it, it will show as missing")
         removed.add(rel)
         plan.steps.append(Step("move", str(root / rel), str(trash_dir / rel), label="trash"))
     return plan
