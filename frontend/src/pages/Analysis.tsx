@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { api, type AnalysisOverview, type Measurement } from '../api'
 import { LoudnessHistogram, LoudnessScatter } from '../components/charts'
 import { AnalyzeButton } from '../components/AnalyzeButton'
+import { DownloadAgainButton } from '../components/DownloadAgainButton'
 import { Badge, Card, Empty, ErrorNote, StatusBadge } from '../components/ui'
 import { clickableRow, num, signed, when } from '../components/format'
 import { contextFor, isValid, judge, median, order, type Level, type Verdict } from '../verdict'
@@ -148,7 +149,7 @@ export default function Analysis() {
                 <td>{r.filename}{r.missing && <> <Badge tone="warn">Missing</Badge></>}<br />
                   <small className="mono muted" style={{ display: 'block', overflowWrap: 'anywhere' }}>{folderOf(r.path)}</small>
                   <small>{when(r.measured_at)}{r.origin === 'reused' ? ' · reused' : ''}</small>
-                  {!r.missing && <> <AnalyzeButton path={r.path} /></>}</td>
+                  {!r.missing && <> <AnalyzeButton path={r.path} /></>} <DownloadAgainButton filename={r.filename} /></td>
                 <td>
                   <Badge tone={TONE[r.verdict.level]}>{LABEL[r.verdict.level]}</Badge>{' '}
                   <b>{r.verdict.headline}</b><br />
