@@ -42,8 +42,12 @@ function StatCells({ v, reference, hfTitle }: { v: Measured; reference: Referenc
       <td className="num">{duration(v.duration_seconds)}</td>
       <td className="num">{isLossless(v.codec) ? <Badge tone="ok">{v.codec}</Badge> : `${v.bitrate_kbps ?? '—'} kbps`}</td>
       <td className="num">{num(v.integrated_lufs)}<br /><small title={reference ? `Compared with ${reference.label}` : undefined}>
-        {delta === null || !reference ? '' : Math.abs(delta) < 0.05 ? `same as ${reference.short}`
-          : `${Math.abs(delta).toFixed(1)} dB ${delta > 0 ? 'louder' : 'quieter'} than ${reference.short}`}</small></td>
+        {delta === null || !reference ? '' : Math.abs(delta) < 0.05 ? `= ${reference.short}` : (
+          <span style={{ color: delta > 0 ? 'var(--ok)' : 'var(--danger)' }}
+            aria-label={`${Math.abs(delta).toFixed(1)} dB ${delta > 0 ? 'louder' : 'quieter'} than ${reference.short}`}>
+            {delta > 0 ? '▲' : '▼'} {Math.abs(delta).toFixed(1)} dB vs {reference.short}
+          </span>
+        )}</small></td>
       <td className="num">{num(v.true_peak_dbtp)}</td>
       <td className="num">{num(v.loudness_range_lu)}</td>
       <td className="num" title={hfTitle ? 'Level difference between the full signal and above 19.5 kHz. Lower means more detail.' : undefined}>
