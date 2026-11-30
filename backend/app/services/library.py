@@ -90,7 +90,7 @@ def register_file(session, path, area):
 
 def make_plan(session, kind, payload):
     """Plan without storing it (dry run). payload depends on kind:
-    apply: {"items": [...]}, remove: {"paths": [...]}, intake: {"picks": [...]}, undo: {"batch_id": id},
+    apply: {"items": [...]}, remove: {"paths": [...], "everywhere": bool}, intake: {"picks": [...]}, undo: {"batch_id": id},
     rename: {"items": [...]} or {"paths": [...]}."""
     cfg = get_config()
     if kind == "undo":
@@ -109,7 +109,7 @@ def make_plan(session, kind, payload):
     if kind == "apply":
         return lib.plan_apply(cfg.root, tracks, payload.get("items") or [], trash=cfg.trash)
     if kind == "remove":
-        return lib.plan_remove(cfg.root, cfg.trash, tracks, payload.get("paths") or [])
+        return lib.plan_remove(cfg.root, cfg.trash, tracks, payload.get("paths") or [], bool(payload.get("everywhere")))
     if kind == "rename":
         items = payload.get("items")
         if items is None:   # {"paths": [...]}: songs in these files or folders, by default every sorted song

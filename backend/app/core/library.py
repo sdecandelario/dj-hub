@@ -444,8 +444,10 @@ class _ApplyPlanner:
         self.plan.steps.append(Step(action, str(self.root / current), str(self.root / dest), tags=tags))
 
 
-def plan_remove(root, trash, tracks, paths):
-    """Send library copies (files or folders, relative to the root) to the Trash."""
+def plan_remove(root, trash, tracks, paths, everywhere=False):
+    """Send library copies (files or folders, relative to the root) to the Trash. With `everywhere`, each song
+    goes with all its copies in Genres, Sessions and the Inbox (same audio, or same artist and title), and the
+    plan lists the copies beyond the ones named; the "only genre copy" check does not apply."""
     root, trash = Path(root), Path(trash)
     songs = by_song(tracks)
     fp_of = {t["path"]: t["fp"] for t in tracks}
@@ -460,12 +462,32 @@ def plan_remove(root, trash, tracks, paths):
         else:
             expanded.append(rel)
     removed = set()
+    if everywhere:
+        by_key = {}
+        for t in tracks:
+            if t["title"]:
+                by_key.setdefault(match_key(t["artist"], t["title"]), []).append(t["path"])
+        named = set(expanded)
+        for rel in list(dict.fromkeys(expanded)):
+            if rel not in fp_of:
+                continue
+            twin = next(t for t in tracks if t["path"] == rel)
+            same = [c["path"] for c in songs[fp_of[rel]]]
+            if twin["title"]:
+                same += by_key[match_key(twin["artist"], twin["title"])]
+            for other in dict.fromkeys(same):
+                if other not in named:
+                    named.add(other)
+                    expanded.append(other)
+                    plan.notes.append(f"{other}: another copy of {rel}, also sent to the Trash")
     for rel in dict.fromkeys(expanded):   # a file listed twice (or inside a listed folder) is planned once
         if rel not in fp_of:
             plan.problems.append(f"not a library audio file: {rel}")
             continue
         kind, _ = classify(Path(rel))
-        if kind == "genre":
+        if kind == "genre" and everywhere:
+            plan.notes.append(f"{rel}: if Rekordbox already imported it, it will show as missing")
+        elif kind == "genre":
             left = [c for c in songs[fp_of[rel]] if c["kind"] == "genre" and c["path"] not in removed]
             if len(left) < 2:
                 plan.problems.append(f"{rel}: this is the song's only genre copy; move it to another genre instead")

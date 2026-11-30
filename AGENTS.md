@@ -32,7 +32,7 @@ The Rekordbox page only reads the export logs in `~/Documents/rekordbox` (overri
 
 - File moves only happen through batches (`app/services/library.py`): plan, show the user, apply after approval.
 - Renaming a genre folder on request is the one exception: rename the directory itself, then rescan (`djhub scan-library`). The same goes when the user changes the library in Finder.
-- Nothing is deleted by Claude; removals go to the Trash. `djhub remove` refuses a song's only genre copy; if the user wants it gone, they delete it themselves in Finder and Claude rescans.
+- Nothing is deleted by Claude; removals go to the Trash. `djhub remove` refuses a song's only genre copy. To delete a song for good, the user selects it on the Library page and clicks Delete: the batch lists the song and every copy of it in Genres, Sessions and the Inbox, goes to the Trash after approval, and undo restores it. Claude does not run it on its own; if the user asks Claude to remove a song, point them to that button (or they delete it in Finder and Claude rescans).
 - Genre folders are organized by music genre first, never by language. Scenes that are a genre of their own, like Spanish 80's & Movida, are the exception.
 - Genre folders stay generic, not super specific: a few broad folders, each holding songs that play well together, rather than one folder per micro-genre. Prefer merging similar styles over creating a new folder, and do not propose a new folder for a handful of songs without asking. A folder name should say what is inside in plain words (for example `Electro & Eurodance`, `House & French Touch`).
 - The user knows Rekordbox works by file path. When they ask to reorganize or rename folders, do not warn about tracks showing as missing.
