@@ -38,6 +38,23 @@ def tree(session=Depends(get_session, scope="function")):
     return {"root": str(root), "folders": folders, "genres": genres.genre_folders(), "sessions": sessions}
 
 
+@router.get("/library/songs")
+def songs(session=Depends(get_session, scope="function")):
+    """One row per song in Genres and Sessions: its genre folders and session folders. Copies are the same
+    song when the audio is identical or the artist and title match."""
+    rows = session.scalars(select(File).where(File.area == "library", File.present.is_(True),
+                                              File.kind.in_(["genre", "session"]))
+                           .order_by(File.rel_path)).all()
+    grouped = {}
+    for r in rows:
+        key = ("name", lib.match_key(r.artist, r.title)) if r.title else ("audio", r.quick_fp or r.path)
+        grouped.setdefault(key, []).append(r)
+    out = [{"artist": g[0].artist or "", "title": g[0].title or Path(g[0].path).stem,
+            "genres": sorted({r.folder for r in g if r.kind == "genre"}),
+            "sessions": sorted({r.folder for r in g if r.kind == "session"})} for g in grouped.values()]
+    return sorted(out, key=lambda x: (lib.normalize(x["artist"]), lib.normalize(x["title"] or "")))
+
+
 @router.get("/library/files")
 def files(kind: str | None = None, folder: str | None = None, q: str | None = None, area: str = "library",
           session=Depends(get_session, scope="function")):

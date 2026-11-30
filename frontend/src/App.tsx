@@ -13,6 +13,7 @@ import Library from './pages/Library'
 import Playlists from './pages/Playlists'
 import Rekordbox from './pages/Rekordbox'
 import SettingsPage from './pages/Settings'
+import Songs from './pages/Songs'
 
 function Nav() {
   const { data } = useQuery({ queryKey: ['summary'], queryFn: () => api.get<Summary>('/summary') })
@@ -22,6 +23,7 @@ function Nav() {
     ['/discover', 'Discover', undefined],
     ['/downloads', 'Downloads', data?.review_pending],
     ['/library', 'Library', data?.inbox],
+    ['/songs', 'Songs', undefined],
     ['/analysis', 'Analysis', undefined],
     ['/rekordbox', 'Rekordbox', undefined],
     ['/history', 'History', undefined],
@@ -55,6 +57,7 @@ export default function App() {
               <Route path="/discover" element={<Discover />} />
               <Route path="/downloads" element={<Downloads />} />
               <Route path="/library" element={<Library />} />
+              <Route path="/songs" element={<Songs />} />
               <Route path="/analysis" element={<Analysis />} />
               <Route path="/rekordbox" element={<Rekordbox />} />
               <Route path="/history" element={<History />} />
