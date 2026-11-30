@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from app.db import session_scope
-from app.models import Batch, FileOp
+from app.models import Batch, FileOp, Measurement
 from app.services import library
 
 from .conftest import fake_audio
@@ -92,6 +92,18 @@ def test_intake_moves_keep_to_inbox_and_others_to_rejected(env):
     assert (env.root / "00 Inbox" / "Boy Harsher - Pain.mp3").exists()
     assert (env.root / "00 Rejected" / "Boy Harsher - Pain" / "Boy Harsher - Pain.mp3").exists()
     assert not keep.exists() and not other.exists()
+
+
+def test_intake_keeps_the_loudness_measured_in_downloads(env):
+    keep = fake_audio(env.downloads / "Boy Harsher - Pain.mp3", b"a")
+    with session_scope() as s:
+        s.add(Measurement(path=str(keep), status="OK", integrated_lufs=-9.4, true_peak_dbtp=-0.8, codec="mp3"))
+    picks = [{"song": "Boy Harsher - Pain", "keep": str(keep), "reject": [], "artist": "Boy Harsher", "title": "Pain"}]
+    library.apply(session_scope, preview("intake", {"picks": picks}))
+    inbox = env.root / "00 Inbox" / "Boy Harsher - Pain.mp3"
+    with session_scope() as s:
+        found = s.query(Measurement).filter_by(path=str(inbox)).one()
+        assert (found.integrated_lufs, found.true_peak_dbtp, found.origin) == (-9.4, -0.8, "reused")
 
 
 def test_intake_renames_kept_file_to_artist_title(env):
