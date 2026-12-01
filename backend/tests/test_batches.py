@@ -379,6 +379,15 @@ def test_replace_sends_the_old_genre_copy_to_the_trash_and_undo_restores_it(env)
     assert old.read_bytes().endswith(b"a" * 10) and new.read_bytes().endswith(b"b" * 10)
 
 
+def test_replace_accepts_a_name_that_differs_only_in_case(env):
+    fake_audio(env.root / "Genres" / "EBM & Industrial" / "DAF - Da Kebab.mp3", content=b"a")
+    fake_audio(env.root / "00 Inbox" / "DAF - Da kebab.mp3", content=b"b")
+    item = {"source": "00 Inbox/DAF - Da kebab.mp3", "to": "Genres/EBM & Industrial", "action": "move",
+            "replace": True}
+    p = plan("apply", {"items": [item]})
+    assert not p.problems and [s.label for s in p.runnable()] == ["trash", ""]
+
+
 def test_replace_needs_something_to_replace(env):
     fake_audio(env.root / "00 Inbox" / "Yazoo - Situation.mp3")
     p = plan("apply", {"items": [{"source": "00 Inbox/Yazoo - Situation.mp3", "to": "Genres/X",

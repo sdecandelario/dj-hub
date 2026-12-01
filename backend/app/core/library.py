@@ -428,8 +428,10 @@ class _ApplyPlanner:
         self._check_genre(source, fp, kind, folder, action, to_kind, to_name)
         file_name, tags = self._rename(item, source, current, kind, action)
         dest = str(Path(to) / file_name)
-        if ((self.root / dest).exists() and dest not in self.gone and dest not in replacing) \
-                or dest in self.planned.values():
+        # macOS ignores case, so 'Da funk.mp3' is the same file as 'Da Funk.mp3'
+        free = {p.casefold() for p in (*self.gone, *replacing)}
+        if ((self.root / dest).exists() and dest.casefold() not in free) \
+                or dest.casefold() in {p.casefold() for p in self.planned.values()}:
             raise ValueError(f"{source}: a different file named {Path(dest).name!r} already exists in {to}"
                              + ("; tick Replace to swap it" if kind == "inbox" else ""))
         self.planned[(to, fp)] = dest
