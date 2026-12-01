@@ -712,3 +712,16 @@ def test_a_replacement_swaps_the_old_copy_in_the_sessions_it_is_added_to(env):
     trashed = sorted(s.source.split("/DJ Tracks/")[-1] for s in p.runnable() if s.label == "trash")
     assert trashed == ["Genres/EBM & Industrial/DAF - Kebab.mp3", "Sessions/Party/DAF - Kebab.mp3"]
     assert "Sessions/Party/DAF - KEBAB.mp3" in [s.dest.split("/DJ Tracks/")[-1] for s in p.runnable()]
+
+
+def test_a_replacement_with_the_same_name_can_be_copied_to_a_session(env):
+    fake_audio(env.root / "Genres" / "EBM & Industrial" / "DAF - Kebab.mp3", content=b"a")
+    fake_audio(env.root / "Sessions" / "Party" / "DAF - Kebab.mp3", content=b"a")
+    fake_audio(env.root / "00 Inbox" / "DAF - Kebab.mp3", content=b"b")
+    batch = preview("apply", {"items": [
+        {"source": "00 Inbox/DAF - Kebab.mp3", "to": "Genres/EBM & Industrial", "action": "move", "replace": True},
+        {"source": "00 Inbox/DAF - Kebab.mp3", "to": "Sessions/Party", "action": "copy"},
+    ]})
+    assert library.apply(session_scope, batch)["status"] == "applied"
+    for folder in ("Genres/EBM & Industrial", "Sessions/Party"):
+        assert (env.root / folder / "DAF - Kebab.mp3").read_bytes().endswith(b"b")

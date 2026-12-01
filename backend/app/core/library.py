@@ -785,6 +785,7 @@ def _preflight(plan):
             raise FileExistsError(f"refusing to overwrite {dest}")
         dests.add(key)
         created.add(dest)
+        vanished.discard(dest)   # a new file at the path of one an earlier step removed
         if step.action == "move":
             vanished.add(source)
             created.discard(source)
