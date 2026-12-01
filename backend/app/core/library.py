@@ -277,6 +277,7 @@ class _ApplyPlanner:
         self.planned = {}   # (target folder, fp) -> new file, so a plan cannot add a song twice
         self.located = {}   # original source -> where an earlier step of this plan moved it
         self.gone = set()   # files an earlier step moved away
+        self.stale = {}     # (new file, session folder) -> old session copies its replacement takes over
         self.genres = {fp: set(genre_folders(copies)) for fp, copies in self.songs.items()}
         self.by_name = {}   # (artist, title) -> genre copies, to spot the same song with another audio file
         for t in tracks:
@@ -376,19 +377,25 @@ class _ApplyPlanner:
                              "remove the extra copies first")
         return sorted(t["path"] for t in old)
 
-    def _trash_replaced(self, source, replacing):
+    def _trash_old(self, old_path):
+        trash_dir = Path(self.trash) / f"djhub-{stamp()}"
+        self.plan.steps.append(Step("move", str(self.root / old_path), str(trash_dir / old_path), label="trash"))
+        self.gone.add(old_path)
+
+    def _trash_replaced(self, source, fp, replacing):
         if not replacing:
             return
-        trash_dir = Path(self.trash) / f"djhub-{stamp()}"
         for old_path in replacing:
-            self.plan.steps.append(Step("move", str(self.root / old_path), str(trash_dir / old_path), label="trash"))
-            self.gone.add(old_path)
+            self._trash_old(old_path)
             self.plan.notes.append(f"{old_path}: replaced by {source} and sent to the Trash; if Rekordbox already "
                                    "imported it, re-link the track")
         old_fps = {self.fp_of[o] for o in replacing}
         session_copies = sorted(t["path"] for t in self.tracks if t["kind"] == "session" and t["fp"] in old_fps)
+        for path in session_copies:
+            self.stale.setdefault((fp, str(Path(path).parent)), []).append(path)
         if session_copies:
-            self.plan.notes.append(f"Session copies of the old file stay as they are: {', '.join(session_copies)}")
+            self.plan.notes.append("Session copies of the old file are replaced only in the sessions that get the "
+                                   f"new file; the others stay as they are: {', '.join(session_copies)}")
 
     def _note_twins(self, source, fp, tags):
         """An Inbox file going to a genre while the same song (another audio file) is already in one."""
@@ -429,13 +436,16 @@ class _ApplyPlanner:
         file_name, tags = self._rename(item, source, current, kind, action)
         dest = str(Path(to) / file_name)
         # macOS ignores case, so 'Da funk.mp3' is the same file as 'Da Funk.mp3'
-        free = {p.casefold() for p in (*self.gone, *replacing)}
+        stale = self.stale.pop((fp, to), [])
+        free = {p.casefold() for p in (*self.gone, *replacing, *stale)}
         if ((self.root / dest).exists() and dest.casefold() not in free) \
                 or dest.casefold() in {p.casefold() for p in self.planned.values()}:
             raise ValueError(f"{source}: a different file named {Path(dest).name!r} already exists in {to}"
                              + ("; tick Replace to swap it" if kind == "inbox" else ""))
         self.planned[(to, fp)] = dest
-        self._trash_replaced(source, replacing)
+        self._trash_replaced(source, fp, replacing)
+        for old_path in stale:
+            self._trash_old(old_path)
         if kind == "inbox" and to_kind == "genre" and not replacing:
             self._note_twins(source, fp, tags)
         if action == "move":
