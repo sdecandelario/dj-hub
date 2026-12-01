@@ -725,3 +725,16 @@ def test_a_replacement_with_the_same_name_can_be_copied_to_a_session(env):
     assert library.apply(session_scope, batch)["status"] == "applied"
     for folder in ("Genres/EBM & Industrial", "Sessions/Party"):
         assert (env.root / folder / "DAF - Kebab.mp3").read_bytes().endswith(b"b")
+
+
+def test_a_replacement_whose_name_differs_only_in_case_can_be_copied_to_a_session(env):
+    fake_audio(env.root / "Genres" / "EBM & Industrial" / "DAF - Kebab.mp3", content=b"a")
+    fake_audio(env.root / "Sessions" / "Party" / "DAF - Kebab.mp3", content=b"a")
+    fake_audio(env.root / "00 Inbox" / "DAF - KEBAB.mp3", content=b"b")
+    batch = preview("apply", {"items": [
+        {"source": "00 Inbox/DAF - KEBAB.mp3", "to": "Genres/EBM & Industrial", "action": "move", "replace": True},
+        {"source": "00 Inbox/DAF - KEBAB.mp3", "to": "Sessions/Party", "action": "copy"},
+    ]})
+    assert library.apply(session_scope, batch)["status"] == "applied"
+    for folder in ("Genres/EBM & Industrial", "Sessions/Party"):
+        assert [p.name for p in (env.root / folder).iterdir()] == ["DAF - KEBAB.mp3"]

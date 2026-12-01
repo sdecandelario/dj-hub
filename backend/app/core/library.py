@@ -771,22 +771,22 @@ def _remove_empty_dirs(root, folder):
 
 def _preflight(plan):
     """Check the whole plan before touching anything, so a bad step cannot leave a half-done batch.
-    Steps may use a file an earlier step creates, so the check follows the plan in order."""
+    Steps may use a file an earlier step creates, so the check follows the plan in order. Paths compare
+    without case: macOS treats 'Da funk.mp3' and 'Da Funk.mp3' as one file."""
     created, vanished, dests = set(), set(), set()
     for step in plan.runnable():
         if step.action == "tags":
             continue
-        source, dest = step.source, step.dest
-        if source in vanished or (source not in created and not Path(source).exists()):
-            raise FileNotFoundError(f"missing: {source}")
-        key = dest.casefold()
-        if key in dests or (Path(dest).exists() and dest not in vanished
-                            and not (step.action == "move" and _same_file(source, dest))):
-            raise FileExistsError(f"refusing to overwrite {dest}")
-        dests.add(key)
+        source, dest = step.source.casefold(), step.dest.casefold()
+        if source in vanished or (source not in created and not Path(step.source).exists()):
+            raise FileNotFoundError(f"missing: {step.source}")
+        if dest in dests or (Path(step.dest).exists() and dest not in vanished
+                             and not (step.action == "move" and _same_file(step.source, step.dest))):
+            raise FileExistsError(f"refusing to overwrite {step.dest}")
+        dests.add(dest)
         created.add(dest)
         vanished.discard(dest)   # a new file at the path of one an earlier step removed
-        if step.action == "move":
+        if step.action == "move" and source != dest:
             vanished.add(source)
             created.discard(source)
 
