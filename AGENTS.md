@@ -2,7 +2,7 @@
 
 ## About this project
 
-DJ Hub is a personal tool: one user, one Mac, never in production and never shared. So:
+DJ Hub is a public, open-source repository (GPL-3.0-or-later) built for one user: one Mac, never in production, no support promise. Never commit personal data, library content or secrets. The user here is the maintainer; the approval and PR rules below are theirs. So:
 
 - Prefer the simplest, cleanest design. Refactor, rename and restructure freely when it makes the code better; there is no one to stay compatible with. No compatibility shims, deprecated paths, old formats or "just in case" options.
 - Delete dead code and unused features (`make lint` runs ruff, oxlint and knip to find them).
