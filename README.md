@@ -1,6 +1,6 @@
 # DJ Hub
 
-One local app for the DJ library in `~/Documents/DJ Tracks`: Spotify playlists against the library, downloads review, new-song discovery, loudness analysis and every file change (always previewed, undoable).
+One local app for the DJ library (by default `~/Documents/DJ Tracks`, set `DJ_TRACKS_ROOT` for another folder): Spotify playlists against the library, downloads review, new-song discovery, loudness analysis and every file change (always previewed, undoable).
 
 - **Playlists**: which tracks of your Spotify playlists are missing, need a check (other version, similar title), or are already in the library. Each track shows the DJ project you tagged its playlist with, and whether a matching download is waiting.
 - **Downloads**: measures new files in the Nicotine and `~/Downloads` folders, groups the versions of each song, flags transcodes, decode errors, other edits, compilations and copies turned far down (4 LU or more quieter than another version), and suggests the best one. You listen, pick, and move: the kept version goes to `00 Inbox`, the others to `00 Rejected/<song>`.
@@ -85,7 +85,7 @@ Other commands: `scan`, `find`, `remove`, `fix-tags`, `retag`, `rename-files`, `
 
 ## Configuration
 
-Secrets live in `.env` (copy `.env.dist`); the app and `djhub` read it at start, and a variable set in the shell wins. The other variables are optional:
+Secrets live in `.env` (copy `.env.dist`); the app and `djhub` read it at start, and a variable set in the shell wins. The other variables are optional and can go in `.env` too:
 
 | Variable | Default |
 | --- | --- |

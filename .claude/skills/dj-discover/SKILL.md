@@ -1,6 +1,6 @@
 ---
 name: dj-discover
-description: Find new songs to add to one of the user's genre folders in ~/Documents/DJ Tracks. Use when the user wants new music, suggestions, "songs like my X folder", or tracks for one of their DJ projects. Candidates come from Last.fm data through dj-hub; Claude only reviews them.
+description: Find new songs to add to one of the genre folders in the DJ library. Use when the user wants new music, suggestions, "songs like my X folder", or tracks for one of their DJ projects. Candidates come from Last.fm data through dj-hub; Claude only reviews them.
 ---
 
 # DJ discover

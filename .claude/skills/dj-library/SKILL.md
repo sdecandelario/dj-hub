@@ -1,11 +1,11 @@
 ---
 name: dj-library
-description: Organize the user's DJ music library in ~/Documents/DJ Tracks into genre and session folders. Use when the user wants to review new downloads (Nicotine or ~/Downloads) and pick the best version, sort new tracks, add or remove songs from a session, change a song's genre, find where a song is, check for duplicates, or undo a library change. Rekordbox playlists are later created from these folders.
+description: Organize the user's DJ music library into genre and session folders. Use when the user wants to review new downloads (Nicotine or ~/Downloads) and pick the best version, sort new tracks, add or remove songs from a session, change a song's genre, find where a song is, check for duplicates, or undo a library change. Rekordbox playlists are later created from these folders.
 ---
 
 # DJ library
 
-The library lives in `~/Documents/DJ Tracks`. All file work goes through the DJ Hub app (this project), whose `djhub` command does all the library work:
+The library lives in `DJ_TRACKS_ROOT` (default `~/Documents/DJ Tracks`; `djhub status` prints the folder in use). All file work goes through the DJ Hub app (this project), whose `djhub` command does all the library work:
 
 ```sh
 uv run --project backend djhub <command>
