@@ -1,5 +1,5 @@
 """Spotify playlists vs the library, and which waiting downloads fill the gaps."""
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 
 from ..core import matching
 from ..integrations import spotify
@@ -9,16 +9,31 @@ from ..models import File, Match, Playlist, PlaylistTrack, Review, now
 
 
 def add_playlist(session, value, project=""):
+    """Read a playlist from Spotify, then save it. Nothing is saved if the read fails."""
     playlist_id = spotify.parse_playlist_id(value)
-    row = session.get(Playlist, playlist_id)
-    if row is None:
-        position = len(session.scalars(select(Playlist)).all())
-        row = Playlist(id=playlist_id, name=playlist_id, project=project, position=position)
-        session.add(row)
+    data = spotify.fetch_playlist(playlist_id, spotify.spotify_token(interactive=False))
+    row = _save_playlist(session, playlist_id, data)
     row.tracked = True
     if project:
         row.project = project
     session.flush()
+    return row
+
+
+def _save_playlist(session, playlist_id, data):
+    """Store what Spotify returned, replacing the playlist's tracks. A new playlist goes last."""
+    row = session.get(Playlist, playlist_id)
+    if row is None:
+        last = session.scalar(select(func.max(Playlist.position)))
+        row = Playlist(id=playlist_id, position=0 if last is None else last + 1)
+        session.add(row)
+    row.name, row.owner, row.cover = data["name"], data["owner"], data["cover"]
+    row.refreshed_at = now()
+    session.execute(delete(PlaylistTrack).where(PlaylistTrack.playlist_id == playlist_id))
+    for position, track in enumerate(data["tracks"]):
+        session.add(PlaylistTrack(playlist_id=playlist_id, position=position, spotify_id=track["spotify_id"],
+                                  title=track["title"], artists=track["artists"],
+                                  duration_ms=track.get("duration_ms")))
     return row
 
 
@@ -43,17 +58,7 @@ def run_refresh(ctx):
             failed.append(playlist_id)
             continue
         with session_scope() as s:
-            row = s.get(Playlist, playlist_id)
-            if row is None:
-                row = Playlist(id=playlist_id, position=i)
-                s.add(row)
-            row.name, row.owner, row.cover = data["name"], data["owner"], data["cover"]
-            row.refreshed_at = now()
-            s.execute(delete(PlaylistTrack).where(PlaylistTrack.playlist_id == playlist_id))
-            for position, track in enumerate(data["tracks"]):
-                s.add(PlaylistTrack(playlist_id=playlist_id, position=position, spotify_id=track["spotify_id"],
-                                    title=track["title"], artists=track["artists"],
-                                    duration_ms=track.get("duration_ms")))
+            _save_playlist(s, playlist_id, data)
         ctx.log(f"{data['name']}: {len(data['tracks'])} tracks")
     ctx.progress(len(ids), len(ids), "Matching against the library")
     with session_scope() as s:
