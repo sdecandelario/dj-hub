@@ -3,7 +3,7 @@
 Every change is a dry run unless --apply is given; applied changes are stored as batches in the app database (visible in
 History) and can be reverted with `undo`.
 
-    uv run --project ~/Projects/dj-hub/backend djhub status
+    uv run --project backend djhub status
 """
 import argparse
 import json

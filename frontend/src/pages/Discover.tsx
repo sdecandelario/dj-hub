@@ -77,7 +77,8 @@ export default function Discover() {
           <h1>Discover</h1>
           <p className="muted">
             New songs for a genre folder, found through Last.fm from the artists you already have there. Songs you
-            own are never listed. Nothing here changes your files.
+            own are never listed. Nothing here changes your files. Data from{' '}
+            <a href="https://www.last.fm" target="_blank" rel="noreferrer">Last.fm</a>, powered by AudioScrobbler.
           </p>
         </div>
       </div>

@@ -5,13 +5,13 @@ description: Organize the user's DJ music library in ~/Documents/DJ Tracks into 
 
 # DJ library
 
-The library lives in `~/Documents/DJ Tracks`. All file work goes through the DJ Hub app (`~/Projects/dj-hub`), whose `djhub` command does all the library work:
+The library lives in `~/Documents/DJ Tracks`. All file work goes through the DJ Hub app (this project), whose `djhub` command does all the library work:
 
 ```sh
-uv run --project ~/Projects/dj-hub/backend djhub <command>
+uv run --project backend djhub <command>
 ```
 
-Applied changes are stored as batches in the DJ Hub database, so they also show (and can be undone) on the app's History page. The user can do the same work in the web app (`make start` in `~/Projects/dj-hub`, then http://127.0.0.1:8000). To find new songs for a genre folder, use the `dj-discover` skill.
+Applied changes are stored as batches in the DJ Hub database, so they also show (and can be undone) on the app's History page. The user can do the same work in the web app (`make start` in the project folder, then http://127.0.0.1:8000). To find new songs for a genre folder, use the `dj-discover` skill.
 
 ## Layout and rules
 
@@ -32,8 +32,8 @@ Download folders (`SOURCES`): `~/.local/share/nicotine/downloads` and `~/Downloa
 - Changing genre: **move** from the old genre folder to the new one.
 - `00 Rejected` is not part of the library: `status`, `scan` and `dupes` ignore it.
 - The script refuses anything that would leave a song with no genre or with two genres, and never deletes: `remove` and `undo` send files to the Trash.
-- Never edit audio. Tags and names change only in the batches below (always previewed first, and undo restores the old values): `intake` writes artist and title tags (and fills an empty album or year), `fix-tags` fills missing artist and title tags from the file name (with `--genre`, also sets the genre tag to the genre folder name), `rename-files` (or the app's "Rename to tags" and name edits) renames songs to `Artist - Title.mp3` from their tags, every copy alike, and `retag` corrects the artist or title tag and renames every copy to match. Moving a song out of `00 Inbox` also names it from its tags. Do not rename or retag any other way, except renaming a genre folder itself when the user asks (rename the directory, then rescan). Genre folders are by music genre, never by language (Spanish 80's & Movida is the exception). Rekordbox finds tracks by file path, so after Rekordbox has imported a file, moving or renaming it makes it show as missing. Mention this when the user changes the genre of, or removes, a single song they may have already imported; not when they ask to reorganize or rename folders, because they know. The session folders were moved into `Sessions/` on 2026-11-08, so session playlists imported before that need re-linking or re-importing in Rekordbox.
-- Nicotine shares the whole `DJ Tracks` folder, so `00 Inbox` and `00 Rejected` are shared too.
+- Never edit audio. Tags and names change only in the batches below (always previewed first, and undo restores the old values): `intake` writes artist and title tags (and fills an empty album or year), `fix-tags` fills missing artist and title tags from the file name (with `--genre`, also sets the genre tag to the genre folder name), `rename-files` (or the app's "Rename to tags" and name edits) renames songs to `Artist - Title.mp3` from their tags, every copy alike, and `retag` corrects the artist or title tag and renames every copy to match. Moving a song out of `00 Inbox` also names it from its tags. Do not rename or retag any other way, except renaming a genre folder itself when the user asks (rename the directory, then rescan). Genre folders are by music genre, never by language (exceptions are in `PROFILES.md`). Rekordbox finds tracks by file path, so after Rekordbox has imported a file, moving or renaming it makes it show as missing. Mention this when the user changes the genre of, or removes, a single song they may have already imported; not when they ask to reorganize or rename folders, because they know.
+- Read the library notes in `PROFILES.md`, if the file exists.
 
 ## Genres
 
@@ -41,7 +41,7 @@ The genre list is the folders under `Genres/` (run `status` to see them). Do not
 
 `scan` gives each song a `suggested_genre` (`{"folder", "reason"}` or null) when the library is sure: the folder where the artist's other songs are, the folder Discover found the song for, where most songs of the Spotify playlist that wants it are, or where its Last.fm similar artists are (only answers already fetched; the app's Inbox button asks Last.fm). Start from it and check it against the track; when it is null, choose yourself.
 
-Choose by artist and track, using your music knowledge, the `genre_tag` (often generic or wrong, so only a hint) and the project profiles in `~/Projects/dj-hub/AGENTS.md`. When a song fits two genres, pick the one where the user would look for it first. Put uncertain picks in a separate "please check" list instead of guessing quietly.
+Choose by artist and track, using your music knowledge, the `genre_tag` (often generic or wrong, so only a hint) and the project profiles in `PROFILES.md` (if it exists). When a song fits two genres, pick the one where the user would look for it first. Put uncertain picks in a separate "please check" list instead of guessing quietly.
 
 ## Commands
 

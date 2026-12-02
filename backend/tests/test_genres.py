@@ -32,15 +32,15 @@ def test_acronym_and_collaboration_find_the_artist():
 
 def test_artist_beats_discover_and_discover_beats_playlists():
     assert g.suggest("Boy Harsher", INDEX, GENRES, candidate="Dark Electro")["folder"] == "Post-Punk"
-    playlists = {"Perry Boys": Counter({"Rumba & Spanish Party": 5})}
+    playlists = {"Party": Counter({"Rumba & Spanish Party": 5})}
     hit = g.suggest("New Artist", INDEX, GENRES, candidate="Post-Punk", playlists=playlists)
     assert hit["reason"] == "Found by Discover for Post-Punk"
 
 
 def test_playlist_majority_and_unknown_folders_are_ignored():
-    playlists = {"Perry Boys": Counter({"Rumba & Spanish Party": 5, "Gone Folder": 20})}
+    playlists = {"Party": Counter({"Rumba & Spanish Party": 5, "Gone Folder": 20})}
     assert g.suggest("New Artist", INDEX, GENRES, playlists=playlists)["folder"] == "Rumba & Spanish Party"
-    mixed = {"Perry Boys": Counter({"Rumba & Spanish Party": 5, "Post-Punk": 5})}
+    mixed = {"Party": Counter({"Rumba & Spanish Party": 5, "Post-Punk": 5})}
     assert g.suggest("New Artist", INDEX, GENRES, playlists=mixed) is None
     assert g.suggest("New Artist", INDEX, GENRES, candidate="Gone Folder") is None
 

@@ -24,7 +24,7 @@ Audio analysis is read-only. Never modify music files, tags, or the Rekordbox li
 
 Moving a song out of 00 Inbox also names it `Artist - Title.mp3` from its tags, so file names always follow the tags.
 
-Artist and title tags use Spotify's spelling (see the profiles below).
+Artist and title tags use Spotify's spelling (also in `PROFILES.md`).
 
 The Rekordbox page only reads the export logs in `~/Documents/rekordbox` (override with `DJ_REKORDBOX_DIR`) and the batch history to show where missing tracks are now; it changes nothing in Rekordbox.
 
@@ -33,7 +33,7 @@ The Rekordbox page only reads the export logs in `~/Documents/rekordbox` (overri
 - File moves only happen through batches (`app/services/library.py`): plan, show the user, apply after approval.
 - Renaming a genre folder on request is the one exception: rename the directory itself, then rescan (`djhub scan-library`). The same goes when the user changes the library in Finder.
 - Nothing is deleted by Claude; removals go to the Trash. `djhub remove` refuses a song's only genre copy. To delete a song for good, the user selects it on the Library page and clicks Delete: the batch lists the song and every copy of it in Genres, Sessions and the Inbox, goes to the Trash after approval, and undo restores it. Claude does not run it on its own; if the user asks Claude to remove a song, point them to that button (or they delete it in Finder and Claude rescans).
-- Genre folders are organized by music genre first, never by language. Scenes that are a genre of their own, like Spanish 80's & Movida, are the exception.
+- Genre folders are organized by music genre first, never by language. Exceptions are listed in `PROFILES.md`.
 - Genre folders stay generic, not super specific: a few broad folders, each holding songs that play well together, rather than one folder per micro-genre. Prefer merging similar styles over creating a new folder, and do not propose a new folder for a handful of songs without asking. A folder name should say what is inside in plain words (for example `Electro & Eurodance`, `House & French Touch`).
 - The user knows Rekordbox works by file path. When they ask to reorganize or rename folders, do not warn about tracks showing as missing.
 
@@ -44,7 +44,7 @@ The Rekordbox page only reads the export logs in `~/Documents/rekordbox` (overri
 - Tests use temporary folders and databases (`backend/tests/conftest.py`); never point tests at the real library.
 - Ask before running anything that applies a batch (`djhub ... --apply`, `POST /api/batches/{id}/apply`) on the real library.
 - Ask before refreshing Spotify playlists: it calls Spotify and rewrites the stored playlists.
-- `djhub discover` is read-only but calls Last.fm (`LASTFM_API_KEY` from `.env`, never print it). Candidates come from Last.fm data; only the fit review against the projects below is done by Claude.
+- `djhub discover` is read-only but calls Last.fm (`LASTFM_API_KEY` from `.env`, never print it). Candidates come from Last.fm data; only the fit review against the projects in `PROFILES.md` is done by Claude.
 - Ask before running `djhub soulseek` (or the Download button): it logs in to Soulseek, downloads files into `<first download folder>/Soulseek` and shares `~/Documents/DJ Tracks/Genres` (read-only) while connected. It never touches the library; the downloads go through the normal review and intake.
 - Never read or print `.env` or `data/spotify_token.json`. `.env` (git-ignored, template in `.env.dist`) holds the Spotify keys (`SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`), `LASTFM_API_KEY` and the Soulseek login (`SOULSEEK_USERNAME`, `SOULSEEK_PASSWORD`); the login file sits in the git-ignored `data/` folder with the database. Never read `~/.zprofile` or `~/.zshrc` either.
 - The database is `data/dj-hub.db` (override with `DJ_HUB_DB`). Schema changes need an Alembic migration: `make migration m="..."` (migrations run with foreign keys off, see `backend/app/migrations/env.py`).
@@ -53,59 +53,4 @@ The Rekordbox page only reads the export logs in `~/Documents/rekordbox` (overri
 
 ## DJ projects
 
-The user plays in three DJ projects. When suggesting tracks, reviewing a playlist, or sorting missing tracks, say which project(s) a track fits (Juventudes Gilderianas excluded, see below). A track can fit more than one project. If a track fits none, say so instead of forcing it.
-
-The profiles below come from the reference playlists listed with each project, read through the Spotify API. Treat them as guidance, not strict rules, and update them when the playlists change.
-
-### 1. Serge Candel (solo)
-
-The user's own project. Dark, driving, body music: post-punk, cold wave, new wave, EBM, dark synth-pop, and dark techno / electro.
-
-Reference playlists:
-
-| Playlist | Spotify ID | Focus |
-| --- | --- | --- |
-| Serge Candel | `3PuCqjzr4B2fWcsd2SGKp7` | Core sound of the project |
-| Feel the darkness | `1U0L91CdWLM5HNz5gIITqr` | International dark: post-punk, goth, EBM, industrial |
-| Spanish darkness | `0y8lq7C5y2vtmOxSSAuwzp` | Spanish-language dark wave, old and new |
-| Keep it warm | `2K52sYJ72EQ8VT5sk49m2k` | Warm-up: italo disco, hi-NRG, 80s synth-pop |
-
-Reference artists:
-
-- Modern post-punk / dark wave: Rendez Vous, She Past Away, Home Front, Boy Harsher, Cold Cave, Kontravoid, Buzz Kull, TR/ST, The Soft Moon, Drab Majesty, Twin Tribes, Motorama, Soviet Soviet, Human Tetris, Molchat Doma, Lebanon Hanover, Sextile, Preoccupations, Interpol, Grave Pleasures, Beastmilk.
-- Classic post-punk / goth / new wave: Joy Division, The Cure, Sisters of Mercy, Killing Joke, Bauhaus, Siouxsie and the Banshees, Fad Gadget, Depeche Mode, Bronski Beat, Wire, The Chameleons.
-- EBM / industrial / aggrotech: Nitzer Ebb, DAF, Gabi Delgado, Front 242, Combichrist, Covenant, And One, VNV Nation, Hocico, Project Pitchfork, KMFDM, Ministry, Nine Inch Nails, Nachtmahr.
-- Dark electronic / electroclash: Crystal Castles, The Prodigy, Vitalic, Gesaffelstein, Miss Kittin, The Hacker, Qual.
-- Spanish scene: Futuro Terror, Antiguo Régimen, VVV [Trippin'you], Luz Futuro, Mausoleo, Depresión Sonora, El Último Vecino, La Plata, Paralisis Permanente, Aviador Dro, Los Carniceros Del Norte, Ortopedia Técnica, Nueve Desconocidos, Alcalá Norte, Dame Area, Erik Urano.
-- Warm-up (Keep it warm): Patrick Cowley, Trans-X, Lee Marrow, Ken Laszlo, Magazine 60, The Flirts, Bobby O, Yazoo, Mind Enterprises.
-
-Fits: minor keys, cold synths, deep vocals, mechanical 4/4 or motorik beats, roughly 110–135 BPM.
-
-Does not fit: mainstream pop, rumba, reggae, party anthems with no dark edge.
-
-### 2. Juventudes Gilderianas
-
-A shared project with no defined music line yet: it has no reference playlist and no profile. Do not suggest tracks for it or name it as a fit; only the other two projects get that treatment. When the user defines its sound, add a profile here.
-
-### 3. Perry Boys
-
-A shared project focused on a New Year's Eve party. The goal is a full dance floor: electronic music, rumba, and petardeo (Spanish slang for over-the-top, sing-along party hits).
-
-Reference playlist: Perry Boys, Spotify ID `1FURH6wFT0gwsbOZpMWSy3`. Very varied, with little artist repetition.
-
-Reference artists:
-
-- Rumba and Spanish party music: Peret, Los Chichos, Las Grecas, Los Rumberos Catalanes, Rumba Tres, Estopa, Junco, Raphael, Raffaella Carrà, El Coleta, Los Bengala, Gameboyz.
-- Spanish indie and new club pop: Joe Crepúsculo, Grande Amore, Parquesvr, LA ÉLITE, ROSALÍA.
-- Petardeo and big pop/dance hits: GIGI D'AGOSTINO, Boney M., Baccara, Cerrone, Shaggy, Sophie Ellis-Bextor, Modjo, Dead Or Alive, Billy Idol, Electric Six.
-- House, French touch, and electroclash: Daft Punk, Justice, Soulwax, Digitalism, Simian Mobile Disco, Boys Noize, The Prodigy, Faithless, Groove Armada, Armand Van Helden, Disclosure, Polo & Pan, Todd Terje.
-- Dance-punk and loud guitars: Gang Of Four, IDLES, Fat Dog, Viagra Boys, Death From Above 1979, LCD Soundsystem.
-- The dark side, kept from the solo project for peak moments: DAF, Gabi Delgado, Nitzer Ebb, Ministry, Boy Harsher, Nine Inch Nails, Gary Numan, Depeche Mode, VVV [Trippin'you], El Columpio Asesino.
-
-Fits: tracks people know and sing along to, fun and upbeat, easy to mix between genres. Dark tracks are welcome if they are danceable.
-
-Does not fit: slow, introspective, or obscure tracks that need context to work.
-
-### Overlap
-
-The projects share artists, so one track can belong to several projects. Examples: Boy Harsher, Depeche Mode, and Home Front appear in both the solo and Perry Boys playlists, and Mind Enterprises appears in Keep it warm and Perry Boys. When a track is in more than one playlist, note it so the user does not buy it twice.
+The user's DJ projects, their sound and their reference playlists are in `PROFILES.md` (git-ignored, template in `PROFILES.example.md`). Read it before suggesting tracks, reviewing a playlist or sorting missing tracks, say which project(s) each track fits, and say when it fits none. If the file does not exist, skip the project fit. Never copy its contents into tracked files, commits or pull requests.
