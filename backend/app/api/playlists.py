@@ -59,10 +59,12 @@ def verdict(spotify_id: str, body: VerdictBody, session=Depends(get_session, sco
 def add(body: PlaylistBody, session=Depends(get_session, scope="function")):
     try:
         row = playlists.add_playlist(session, body.value, body.project)
-    except ValueError as exc:
+    except (ValueError, KeyError) as exc:
         raise HTTPException(400, str(exc))
+    except (OSError, RuntimeError) as exc:   # Spotify refused or is down; OSError covers URLError and timeouts
+        raise HTTPException(502, f"Could not read the playlist from Spotify: {exc}")
     session.commit()
-    return {"id": row.id, "job": runner.submit("spotify_refresh", {"ids": [row.id]})}
+    return {"id": row.id, "job": runner.submit("match_playlists")}
 
 
 @router.patch("/playlists/{playlist_id}")

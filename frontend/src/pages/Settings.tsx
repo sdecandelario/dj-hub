@@ -130,7 +130,9 @@ export default function SettingsPage() {
         <div className="row" style={{ marginTop: 12 }}>
           <input className="search" placeholder="Spotify playlist URL or ID" value={newPlaylist} onChange={e => setNewPlaylist(e.target.value)} />
           <input list="projects" placeholder="Project (optional)" value={newProject} onChange={e => setNewProject(e.target.value)} />
-          <button className="primary" disabled={!newPlaylist} onClick={() => add.mutate()}>Add and read</button>
+          <button className="primary" disabled={!newPlaylist || add.isPending} onClick={() => add.mutate()}>
+            {add.isPending ? 'Reading…' : 'Add and read'}
+          </button>
         </div>
       </div>
     </>
