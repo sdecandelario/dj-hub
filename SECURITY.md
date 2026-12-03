@@ -1,6 +1,6 @@
 # Security
 
-DJ Hub is a personal tool: it runs on one Mac for one user and is never deployed or offered as a service. Only the latest `main` is maintained.
+DJ Hub is a personal, open-source tool: it is meant to run on your own Mac for one user, not to be deployed or offered as a service. Only the latest `main` is maintained.
 
 ## Reporting a vulnerability
 

@@ -12,13 +12,30 @@ One local app for the DJ library in `~/Documents/DJ Tracks`: Spotify playlists a
 
 It runs natively on the Mac (no Docker): it needs direct access to the music folders, the Trash and Finder.
 
+This is a personal tool, published so others can read, fork and adapt it. It is built for one DJ's workflow: **macOS only**, one user, MP3-oriented, with a fixed library layout. There is no support promise, and anything (including the database schema) may change without a migration path.
+
 ## Setup
+
+You need [Homebrew](https://brew.sh), `uv` (it installs Python 3.12 or newer), Node (tested with 26) and `ffmpeg`.
 
 ```sh
 brew install uv node ffmpeg
+mkdir -p ~/Documents/"DJ Tracks"/{"00 Inbox",Genres,Sessions}
 make setup
 make start              # http://127.0.0.1:8000
 ```
+
+The library folder (`DJ_TRACKS_ROOT`) must exist, with this layout:
+
+```
+DJ Tracks/
+  00 Inbox/              chosen downloads, waiting for a genre
+  00 Rejected/           download versions not chosen (created when needed)
+  Genres/<genre>/        every song lives in exactly one genre folder; create the genres you want
+  Sessions/<session>/    copies of songs for a session
+```
+
+Try it on a copy of your music first: it moves and renames files (always previewed, and undoable). Spotify, Last.fm and Soulseek are each optional and set up below.
 
 `make dev` runs the API with auto-reload and the Vite dev server (http://127.0.0.1:5173).
 
@@ -26,13 +43,19 @@ make start              # http://127.0.0.1:8000
 
 Playlists are read through the Spotify Web API, which needs a login:
 
-1. In your app at https://developer.spotify.com/dashboard add the redirect URI `http://127.0.0.1:8000/api/spotify/callback`.
+1. Create an app at https://developer.spotify.com/dashboard and add the redirect URI `http://127.0.0.1:8000/api/spotify/callback`. To also log in from the terminal (`djhub refresh-playlists` without a saved login), add `http://127.0.0.1:8888/callback`.
 2. Copy `.env.dist` to `.env` (git-ignored) and fill in `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET`.
 3. Settings → **Connect Spotify**. The login is saved in `data/spotify_token.json` (git-ignored, readable only by you).
 
 ## Last.fm
 
 Discover needs a free Last.fm API key (https://www.last.fm/api/account/create; the callback URL can stay empty). Put it in `.env` as `LASTFM_API_KEY`. The key is never printed.
+
+## Soulseek
+
+Optional. Put `SOULSEEK_USERNAME` and `SOULSEEK_PASSWORD` in `.env` (logging in with a new username creates the account).
+
+**While a download runs, your whole `Genres` folder is shared (read-only) with other Soulseek users.** You are responsible for what you download and share: follow the copyright law where you live and the Soulseek rules.
 
 ## Safety
 
@@ -45,14 +68,16 @@ Discover needs a free Last.fm API key (https://www.last.fm/api/account/create; t
 
 ## Command line
 
-The Claude skills in `.claude/skills/` (`dj-library`, `dj-discover`) use the same logic through `djhub`:
+From the project folder:
 
 ```sh
-uv run --project ~/Projects/dj-hub/backend djhub status
-uv run --project ~/Projects/dj-hub/backend djhub apply plan.json            # dry run
-uv run --project ~/Projects/dj-hub/backend djhub apply plan.json --apply
-uv run --project ~/Projects/dj-hub/backend djhub undo --apply
+uv run --project backend djhub status
+uv run --project backend djhub apply plan.json            # dry run
+uv run --project backend djhub apply plan.json --apply
+uv run --project backend djhub undo --apply
 ```
+
+The skills in `.claude/skills/` (`dj-library`, `dj-discover`) let [Claude Code](https://claude.com/claude-code) use the same commands. They are optional: the web app and `djhub` work without them.
 
 - **Soulseek**: the Download button on a Discover or Playlists row, or "Download selected" for several ticked songs (or `djhub soulseek "Artist Title" ...`), searches Soulseek in one session for MP3 files of 320 kbps or better and downloads up to 10 versions of each song into the `Soulseek` folder inside the first download folder, so the Downloads page can pick the best one. It connects only while it runs, and shares `Genres` (read-only) meanwhile. Minimum bitrate and versions per song are in Settings.
 
@@ -84,3 +109,7 @@ make migration m="..."  # after changing backend/app/models.py
 - `backend/app/services`: use cases (library batches, analysis, downloads review, playlists).
 - `backend/app/api`: HTTP routes under `/api`. `backend/app/jobs.py`: background jobs with progress.
 - `frontend/src/pages`: one file per page.
+
+## License
+
+[GPL-3.0-or-later](LICENSE). Copyright (C) 2026 sdecandelario. The Soulseek client (`aioslsk`) and the tag library (`mutagen`) it builds on are GPL too.
