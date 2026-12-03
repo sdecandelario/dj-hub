@@ -6,8 +6,6 @@ import { Badge, ErrorNote } from '../components/ui'
 import { when } from '../components/format'
 import { attempt } from '../components/errorBus'
 
-const PROJECTS = ['Serge Candel', 'Juventudes Gilderianas', 'Perry Boys']
-
 export default function SettingsPage() {
   const [params] = useSearchParams()
   const client = useQueryClient()
@@ -34,6 +32,7 @@ export default function SettingsPage() {
   const patch = (id: string, body: object) => attempt(api.patch(`/playlists/${id}`, body).then(refresh))
   const remove = (id: string) => attempt(api.del(`/playlists/${id}`).then(refresh))
   const s = settings.data
+  const projects = [...new Set(playlists.data?.map(p => p.project).filter(Boolean))].sort()
 
   return (
     <>
@@ -126,7 +125,7 @@ export default function SettingsPage() {
             ))}
           </tbody>
         </table>
-        <datalist id="projects">{PROJECTS.map(p => <option key={p} value={p} />)}</datalist>
+        <datalist id="projects">{projects.map(p => <option key={p} value={p} />)}</datalist>
         <div className="row" style={{ marginTop: 12 }}>
           <input className="search" placeholder="Spotify playlist URL or ID" value={newPlaylist} onChange={e => setNewPlaylist(e.target.value)} />
           <input list="projects" placeholder="Project (optional)" value={newProject} onChange={e => setNewProject(e.target.value)} />

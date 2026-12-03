@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { api, type Batch, type RekordboxReview, type RekordboxTrack } from '../api'
+import { api, type Batch, type RekordboxReview, type RekordboxTrack, type Settings } from '../api'
 import { useBatch } from '../components/batchContext'
 import { attempt } from '../components/errorBus'
 import { downloadCsv, plural } from '../components/format'
@@ -39,6 +39,11 @@ export default function Rekordbox() {
   const { data, error, isLoading } = useQuery({ queryKey: ['rekordbox'], queryFn: () => api.get<RekordboxReview>('/rekordbox') })
 
   const tracks = data?.tracks ?? []
+  const settings = useQuery({ queryKey: ['settings'], queryFn: () => api.get<Settings>('/settings') })
+  const inLibrary = (path: string) => {
+    const prefix = `${settings.data?.root}/`
+    return path.startsWith(prefix) ? path.slice(prefix.length) : path
+  }
   const target = (t: RekordboxTrack) => choice[t.old_path] ?? t.new_path
   const count = (f: Filter) => tracks.filter(FILTERS[f]).length
   const q = search.toLowerCase()
@@ -114,7 +119,7 @@ export default function Rekordbox() {
                         {t.status === 'ok' ? <div><small className="muted">Nothing to do.</small></div>
                           : now ? (
                             <>
-                              <div style={{ overflowWrap: 'anywhere' }}>{now.includes('/DJ Tracks/') ? now.split('/DJ Tracks/')[1] : now}</div>
+                              <div style={{ overflowWrap: 'anywhere' }}>{inLibrary(now)}</div>
                               {t.candidates.length > 1 && (
                                 <select value={now} onChange={e => setChoice({ ...choice, [t.old_path]: e.target.value })} aria-label="Other candidates">
                                   {t.candidates.map(c => <option key={c.path} value={c.path}>{c.rel_path}</option>)}

@@ -22,6 +22,6 @@ def test_a_read_playlist_is_saved_with_its_tracks(client, monkeypatch):
             "tracks": [{"spotify_id": "t1", "title": "One", "artists": ["A"]}]}
     monkeypatch.setattr(spotify, "spotify_token", lambda interactive=None: "T")
     monkeypatch.setattr(spotify, "fetch_playlist", lambda playlist_id, token: data)
-    assert client.post("/api/playlists", json={"value": PLAYLIST_ID, "project": "Perry Boys"}).status_code == 200
+    assert client.post("/api/playlists", json={"value": PLAYLIST_ID, "project": "Party"}).status_code == 200
     [saved] = client.get("/api/playlists").json()
-    assert (saved["name"], saved["project"], saved["counts"]["total"]) == ("Warm up", "Perry Boys", 1)
+    assert (saved["name"], saved["project"], saved["counts"]["total"]) == ("Warm up", "Party", 1)

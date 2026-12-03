@@ -1,8 +1,8 @@
 # DJ Hub
 
-One local app for the DJ library in `~/Documents/DJ Tracks`: Spotify playlists against the library, downloads review, new-song discovery, loudness analysis and every file change (always previewed, undoable).
+One local app for the DJ library (by default `~/Documents/DJ Tracks`, set `DJ_TRACKS_ROOT` for another folder): Spotify playlists against the library, downloads review, new-song discovery, loudness analysis and every file change (always previewed, undoable).
 
-- **Playlists**: which tracks of your Spotify playlists are missing, need a check (other version, similar title), or are already in the library. Each track shows its DJ project, and whether a matching download is waiting.
+- **Playlists**: which tracks of your Spotify playlists are missing, need a check (other version, similar title), or are already in the library. Each track shows the DJ project you tagged its playlist with, and whether a matching download is waiting.
 - **Downloads**: measures new files in the Nicotine and `~/Downloads` folders, groups the versions of each song, flags transcodes, decode errors, other edits, compilations and copies turned far down (4 LU or more quieter than another version), and suggests the best one. You listen, pick, and move: the kept version goes to `00 Inbox`, the others to `00 Rejected/<song>`.
 - **Discover**: new songs for a genre folder. Last.fm finds artists similar to the ones you already have there, ranks them by how many of your artists point to them, and lists their top tracks you do not own. Mark each one Want or Dismiss (dismissed songs never come back). Songs already in one of your Spotify playlists are flagged. Nothing here changes your files.
 - **Library**: browse Inbox, Rejected, genres and sessions; select a song to play it, see its copies, playlists and loudness history; set its genre, add it to a session, send it to the Trash. Sort the whole Inbox in one go: each song's genre comes pre-filled when the library is sure (the folder of the artist's other songs, the folder Discover found it for, where most of the Spotify playlist that wants it lives, or, after "Suggest with Last.fm", where its similar artists are); check it, change it, then Sort (an Inbox song already in the library is flagged: replace the old genre copy, or discard the new file to `00 Rejected`), fix missing tags, rename Inbox files (artist and title), and rename selected songs to `Artist - Title` from their tags.
@@ -77,7 +77,7 @@ uv run --project backend djhub apply plan.json --apply
 uv run --project backend djhub undo --apply
 ```
 
-The skills in `.claude/skills/` (`dj-library`, `dj-discover`) let [Claude Code](https://claude.com/claude-code) use the same commands. They are optional: the web app and `djhub` work without them.
+The skills in `.claude/skills/` (`dj-library`, `dj-discover`) let [Claude Code](https://claude.com/claude-code) use the same commands. They are optional: the web app and `djhub` work without them. Copy `PROFILES.example.md` to `PROFILES.md` (git-ignored) to tell the skills about your DJ projects.
 
 - **Soulseek**: the Download button on a Discover or Playlists row, or "Download selected" for several ticked songs (or `djhub soulseek "Artist Title" ...`), searches Soulseek in one session for MP3 files of 320 kbps or better and downloads up to 10 versions of each song into the `Soulseek` folder inside the first download folder, so the Downloads page can pick the best one. It connects only while it runs, and shares `Genres` (read-only) meanwhile. Minimum bitrate and versions per song are in Settings.
 
@@ -85,7 +85,7 @@ Other commands: `scan`, `find`, `remove`, `fix-tags`, `retag`, `rename-files`, `
 
 ## Configuration
 
-Secrets live in `.env` (copy `.env.dist`); the app and `djhub` read it at start, and a variable set in the shell wins. The other variables are optional:
+Secrets live in `.env` (copy `.env.dist`); the app and `djhub` read it at start, and a variable set in the shell wins. The other variables are optional and can go in `.env` too:
 
 | Variable | Default |
 | --- | --- |

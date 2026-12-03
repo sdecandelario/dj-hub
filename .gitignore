@@ -1,5 +1,6 @@
 .DS_Store
 .env
+PROFILES.md
 backend/.venv/
 backend/.alembic-scratch.db
 **/__pycache__/

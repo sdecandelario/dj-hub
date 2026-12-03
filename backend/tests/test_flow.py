@@ -89,7 +89,7 @@ def test_playlist_matching_and_waiting_downloads(env):
     real_audio(env.root / "Genres" / "Synth-Pop & New Wave" / "Soft Cell - Tainted Love.mp3")
     real_audio(env.downloads / "Molchat Doma - Sudno.mp3")
     with session_scope() as s:
-        s.add(Playlist(id="P" * 22, name="Test", project="Serge Candel"))
+        s.add(Playlist(id="P" * 22, name="Test", project="Solo"))
         s.add(PlaylistTrack(playlist_id="P" * 22, position=0, spotify_id="a", title="Tainted Love",
                             artists=["Soft Cell"]))
         s.add(PlaylistTrack(playlist_id="P" * 22, position=1, spotify_id="b", title="Sudno (Boris Ryzhy)",
@@ -99,7 +99,7 @@ def test_playlist_matching_and_waiting_downloads(env):
     runner.run_sync("review_downloads", {}, echo=None)
     with session_scope() as s:
         rows = {t["spotify_id"]: t for t in playlists.tracks(s)}
-        assert rows["a"]["status"] == "have" and rows["a"]["projects"] == ["Serge Candel"]
+        assert rows["a"]["status"] == "have" and rows["a"]["projects"] == ["Solo"]
         assert rows["b"]["status"] == "missing" and rows["b"]["download"]
         assert rows["c"]["status"] == "missing" and not rows["c"]["download"]
         view = downloads.review_view(s)

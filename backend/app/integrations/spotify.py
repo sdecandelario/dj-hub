@@ -18,12 +18,12 @@ import webbrowser
 
 from ..config import get_config
 
-SPOTIFY_REDIRECT_URI = "http://127.0.0.1:8888/callback"   # terminal login (djhub spotify-login)
-APP_REDIRECT_URI = os.environ.get("SPOTIFY_REDIRECT_URI", "http://127.0.0.1:8000/api/spotify/callback")
+SPOTIFY_REDIRECT_URI = "http://127.0.0.1:8888/callback"   # terminal login (djhub refresh-playlists)
+APP_REDIRECT_URI = "http://127.0.0.1:8000/api/spotify/callback"
 SPOTIFY_SCOPES = "playlist-read-private playlist-read-collaborative"
 LOGIN_TIMEOUT_SECONDS = 300
 MAX_RETRY_WAIT_SECONDS = 30
-USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) DJHub/1.0"
+USER_AGENT = "DJHub/1.0"
 
 
 def warn(message):

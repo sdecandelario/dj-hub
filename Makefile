@@ -24,7 +24,10 @@ dev:
 	wait
 
 # One server on :8000 serving the built frontend (open http://127.0.0.1:8000).
-start: update build
+start:
+	uv sync --project backend --locked
+	npm --prefix frontend ci
+	$(MAKE) build
 	uv run --directory backend uvicorn app.main:app --host $(HOST) --port $(PORT)
 
 build:

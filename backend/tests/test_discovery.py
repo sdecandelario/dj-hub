@@ -155,13 +155,13 @@ def test_candidates_show_playlists_that_already_have_the_song(env):
     from app.models import Playlist, PlaylistTrack
     with session_scope() as s:
         _seed_library(s)
-        s.add(Playlist(id="p" * 22, name="Feel the darkness", project="Serge Candel"))
+        s.add(Playlist(id="p" * 22, name="Dark mix", project="Solo"))
         s.flush()
         s.add(PlaylistTrack(playlist_id="p" * 22, position=0, spotify_id="s" * 22,
                             title="Fresh - 2011 Remaster", artists=["Newcomer"]))
         _run(s)
         rows = {r["title"]: r for r in service.list_candidates(s)}
-        assert rows["Fresh"]["in_playlists"] == [{"playlist": "Feel the darkness", "project": "Serge Candel"}]
+        assert rows["Fresh"]["in_playlists"] == [{"playlist": "Dark mix", "project": "Solo"}]
         assert rows["Known"]["in_playlists"] == []
 
 
