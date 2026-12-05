@@ -39,7 +39,7 @@ Download folders (`SOURCES`): `~/.local/share/nicotine/downloads` and `~/Downloa
 
 The genre list is the folders under `Genres/` (run `status` to see them). Do not invent a new genre folder without asking.
 
-`scan` gives each song a `suggested_genre` (`{"folder", "reason"}` or null) when the library is sure: the folder where the artist's other songs are, the folder Discover found the song for, where most songs of the Spotify playlist that wants it are, or where its Last.fm similar artists are (only answers already fetched; the app's Inbox button asks Last.fm). Start from it and check it against the track; when it is null, choose yourself.
+`scan` gives each song a `suggested_genre` (`{"folder", "reason"}` or null) when the library is sure: the folder where the artist's other songs are, the folder Discover found the song for, where most songs of the Spotify playlist that wants it are, or where its Deezer related artists are (only answers already fetched; the app's Inbox button asks Deezer). Start from it and check it against the track; when it is null, choose yourself.
 
 Choose by artist and track, using your music knowledge, the `genre_tag` (often generic or wrong, so only a hint) and the project profiles in `PROFILES.md` (if it exists). When a song fits two genres, pick the one where the user would look for it first. Put uncertain picks in a separate "please check" list instead of guessing quietly.
 

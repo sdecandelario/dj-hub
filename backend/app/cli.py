@@ -19,7 +19,7 @@ from .core import library as lib
 from .db import session_scope
 from .jobs import runner
 from .models import Batch
-from .integrations import lastfm
+from .integrations import deezer
 from .services import analysis, discovery, downloads, genres, library, playlists, soulseek  # noqa: F401 (some register jobs)
 
 
@@ -224,7 +224,7 @@ def _print_candidate(c):
 
 
 def cmd_discover(args):
-    """Find new-song candidates for a genre folder with Last.fm and store them (no files change)."""
+    """Find new-song candidates for a genre folder with Deezer and store them (no files change)."""
     try:
         with session_scope() as s:
             result = discovery.discover(s, args.genre, artist_limit=args.artists, tracks_per_artist=args.tracks)
@@ -233,7 +233,7 @@ def cmd_discover(args):
             rows = [c for c in discovery.list_candidates(s, genre=args.genre)
                     if c["status"] == "new" and (c["artist"], c["title"]) in
                     {(x["artist"], x["title"]) for x in result["candidates"]}]
-    except (discovery.UnknownGenre, lastfm.LastfmError) as exc:
+    except (discovery.UnknownGenre, deezer.DeezerError) as exc:
         sys.exit(str(exc))
     if args.json:
         json.dump({"genre": args.genre, "seeds": result["seeds"], "candidates": rows}, sys.stdout,
@@ -327,7 +327,7 @@ def main(argv=None):
     sub.add_parser("refresh-playlists", help="read the Spotify playlists and match them").set_defaults(
         func=cmd_refresh)
     sub.add_parser("scan-library", help="update the app's view of the library").set_defaults(func=cmd_scan_library)
-    p = sub.add_parser("discover", help="new-song candidates for a genre folder, from Last.fm (stored, no files change)")
+    p = sub.add_parser("discover", help="new-song candidates for a genre folder, from Deezer (stored, no files change)")
     p.add_argument("genre", help="genre folder name under Genres/")
     p.add_argument("--artists", type=int, default=20, help="how many similar artists to use")
     p.add_argument("--tracks", type=int, default=2, help="top tracks taken per artist")

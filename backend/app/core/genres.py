@@ -2,14 +2,14 @@
 
 Each signal votes {folder: weight}. The first signal that is confident wins, in this order: the artist's own
 songs, the folder Discover found the song for, the folders of the playlist that wants it, and the folders of
-Last.fm's similar artists. No confident signal means no suggestion: a wrong guess is easy to sort by mistake.
+Deezer's similar artists. No confident signal means no suggestion: a wrong guess is easy to sort by mistake.
 """
 from collections import Counter, defaultdict
 
 from .discovery import artist_keys, split_artists
 
 MIN_SHARE = 0.6        # the top folder must hold this share of a signal's votes
-MIN_SIMILAR = 2        # Last.fm: owned similar artists needed in the top folder
+MIN_SIMILAR = 2        # Deezer: owned similar artists needed in the top folder
 
 
 def _keys(name):
@@ -40,7 +40,7 @@ def artist_votes(artist, index):
 
 
 def similar_votes(similar, index):
-    """{folder: (score, [artists])} from Last.fm's [(artist, match 0..1)]: each owned similar artist adds its
+    """{folder: (score, [artists])} from Deezer's [(artist, match 0..1)]: each owned similar artist adds its
     match, shared out over the folders its songs are in."""
     out = {}
     for name, match in similar:
@@ -66,7 +66,7 @@ def suggest(artist, index, genres, candidate=None, playlists=None, similar=None)
 
     genres: the existing genre folders (nothing else is suggested); candidate: the folder a Discover candidate
     for this song was found for; playlists: {playlist name: Counter(folder: songs)} for the playlists that want
-    the song; similar: Last.fm [(artist, match)] for the artist, when known."""
+    the song; similar: Deezer [(artist, match)] for the artist, when known."""
     def only(votes):
         return Counter({f: v for f, v in votes.items() if f in genres})
 

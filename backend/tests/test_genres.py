@@ -2,7 +2,7 @@ from collections import Counter
 
 from app.core import genres as g
 from app.db import session_scope
-from app.integrations import lastfm
+from app.integrations import deezer
 from app.jobs import runner
 from app.services import library
 
@@ -66,24 +66,24 @@ def _library(env):
         library.sync_library(s)
 
 
-def similar_fetch(params):
-    assert params["method"] == "artist.getsimilar"
-    return {"similarartists": {"artist": [{"name": "DAF", "match": "0.9"}, {"name": "Nitzer Ebb", "match": "0.7"}, {"name": "Yazoo", "match": "0.2"}]}}
+def similar_fetch(request):
+    if request.startswith("search/artist"):
+        return {"data": [{"id": 1, "name": "Newcomer"}]}
+    return {"data": [{"id": i, "name": name} for i, name in enumerate(("DAF", "Nitzer Ebb", "Yazoo"), 2)]}
 
 
-def test_inbox_listing_suggests_from_the_artist_and_asks_lastfm_only_on_request(env, client, monkeypatch):
+def test_inbox_listing_suggests_from_the_artist_and_asks_deezer_only_on_request(env, client, monkeypatch):
     _library(env)
     rows = {r["name"]: r for r in client.get("/api/library/files", params={"kind": "inbox"}).json()}
     assert rows["DAF - Brothers.mp3"]["suggested_genre"]["folder"] == "EBM & Industrial"
-    assert rows["DAF - Brothers.mp3"]["ask_lastfm"] is False
-    assert rows["Newcomer - Song.mp3"]["suggested_genre"] is None and rows["Newcomer - Song.mp3"]["ask_lastfm"]
+    assert rows["DAF - Brothers.mp3"]["ask_deezer"] is False
+    assert rows["Newcomer - Song.mp3"]["suggested_genre"] is None and rows["Newcomer - Song.mp3"]["ask_deezer"]
 
     asked = []
-    monkeypatch.setattr(lastfm, "http_fetch", lambda p: asked.append(p["artist"]) or similar_fetch(p))
-    monkeypatch.setenv("LASTFM_API_KEY", "k")
+    monkeypatch.setattr(deezer, "http_fetch", lambda r: asked.append(r.split("?")[0]) or similar_fetch(r))
     runner.run_sync("suggest_genres", {}, echo=None)
-    assert asked == ["Newcomer"]
+    assert asked == ["search/artist", "artist/1/related"]
     rows = {r["name"]: r for r in client.get("/api/library/files", params={"kind": "inbox"}).json()}
     hit = rows["Newcomer - Song.mp3"]["suggested_genre"]
     assert hit["folder"] == "EBM & Industrial" and hit["reason"].startswith("Similar artists in EBM & Industrial")
-    assert rows["Newcomer - Song.mp3"]["ask_lastfm"] is False
+    assert rows["Newcomer - Song.mp3"]["ask_deezer"] is False

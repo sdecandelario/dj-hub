@@ -6,10 +6,10 @@ from sqlalchemy import select
 
 from ..core import discovery, matching
 from ..core.library import GENRES
-from ..integrations import lastfm
+from ..integrations import deezer
 from ..db import session_scope
 from ..jobs import handler
-from ..models import Candidate, File, LastfmCache, Playlist, PlaylistTrack, now
+from ..models import Candidate, File, DeezerCache, Playlist, PlaylistTrack, now
 from .playlists import library_entries
 
 
@@ -35,7 +35,7 @@ def seeds_for(session, genre):
 
 
 COLLAB_SHARE = 0.25
-LASTFM_PARALLEL = 5   # Last.fm answers each call in a few hundred ms; a handful at a time is polite and 5x faster
+DEEZER_PARALLEL = 5   # a handful of requests at a time: much faster than one by one, and within Deezer's quota
 
 
 def _map(fn, items):
@@ -43,12 +43,12 @@ def _map(fn, items):
     items = list(items)
     if len(items) < 2:
         return [fn(i) for i in items]
-    with ThreadPoolExecutor(max_workers=LASTFM_PARALLEL) as pool:
+    with ThreadPoolExecutor(max_workers=DEEZER_PARALLEL) as pool:
         return list(pool.map(fn, items))
 
 
 def _similar_for(client, seeds):
-    """Similar artists per seed. A collaboration tag Last.fm does not know ('A & B') is split:
+    """Similar artists per seed. A collaboration tag Deezer does not know ('A & B') is split:
     the first artist, usually the main one, gets the full weight and each other artist a
     quarter of it (COLLAB_SHARE), so a remixer or guest does not take over the folder."""
     similar, used = {}, {}
@@ -69,42 +69,35 @@ def _similar_for(client, seeds):
 CACHE_DAYS = 1
 
 
-def cache_key(params):
-    """The method and parameters of a Last.fm request, without the API key."""
-    return "|".join(f"{k}={str(v).lower()}" for k, v in sorted(params.items()) if k != "api_key")
-
-
 def stored_fetch(session):
-    """A Last.fm `fetch(params)` that only reads answers already stored, of any age (never the network).
+    """A Deezer `fetch(request)` that only reads answers already stored, of any age (never the network).
     Raises LookupError for a request never answered."""
-    def fetch(params):
-        row = session.get(LastfmCache, cache_key(params))
+    def fetch(request):
+        row = session.get(DeezerCache, request)
         if row is None:
-            raise LookupError(cache_key(params))
+            raise LookupError(request)
         return row.payload
     return fetch
 
 
 def cached_fetch(fetch=None, days=CACHE_DAYS):
-    """Wrap a Last.fm `fetch(params)` so an answer is reused for `days`. Only good answers are kept, and the
-    API key is not part of the cache key (nor of what is stored)."""
-    fetch = fetch or lastfm.http_fetch
+    """Wrap a Deezer `fetch(request)` so an answer is reused for `days`. A failed request raises, so only
+    good answers are kept."""
+    fetch = fetch or deezer.http_fetch
 
-    def cached(params):
-        key = cache_key(params)
+    def cached(request):
         fresh_after = now() - dt.timedelta(days=days)
         with session_scope() as s:
-            row = s.get(LastfmCache, key)
+            row = s.get(DeezerCache, request)
             if row is not None and row.fetched_at >= fresh_after:
                 return row.payload
-        data = fetch(params)
-        if "error" not in data:
-            with session_scope() as s:
-                row = s.get(LastfmCache, key)
-                if row is None:
-                    s.add(LastfmCache(key=key, payload=data, fetched_at=now()))
-                else:
-                    row.payload, row.fetched_at = data, now()
+        data = fetch(request)
+        with session_scope() as s:
+            row = s.get(DeezerCache, request)
+            if row is None:
+                s.add(DeezerCache(key=request, payload=data, fetched_at=now()))
+            else:
+                row.payload, row.fetched_at = data, now()
         return data
     return cached
 
@@ -116,7 +109,7 @@ def discover(session, genre, client=None, seed_limit=15, artist_limit=20, tracks
     artists, and returns the top tracks of the best `artist_limit` artists that are not
     owned anywhere in the library.
     """
-    client = client or lastfm.Lastfm(fetch=cached_fetch())
+    client = client or deezer.Deezer(fetch=cached_fetch())
     seeds = seeds_for(session, genre)
     top_seeds = dict(sorted(seeds.items(), key=lambda kv: (-kv[1], kv[0]))[:seed_limit])
     similar, top_seeds = _similar_for(client, top_seeds)
@@ -227,18 +220,18 @@ def list_candidates(session, status=None, genre=None):
 
 @handler("discover")
 def run_discover(ctx):
-    """params: {"genre": "<genre folder>"}. Asks Last.fm, stores the candidates (no files change)."""
+    """params: {"genre": "<genre folder>"}. Asks Deezer, stores the candidates (no files change)."""
     genre = ctx.params.get("genre")
     if not genre:
         raise ValueError("Pick a genre folder")
-    ctx.progress(message=f"Reading the artists in {genre} and asking Last.fm (about 30 seconds)")
+    ctx.progress(message=f"Reading the artists in {genre} and asking Deezer (about 30 seconds)")
     try:
         with session_scope() as s:
             result = discover(s, genre)
             ctx.check()
             rows = save(s, result)
             new = sum(1 for r in rows if r.status == "new")
-    except (UnknownGenre, lastfm.LastfmError) as exc:
+    except (UnknownGenre, deezer.DeezerError) as exc:
         raise ValueError(str(exc))
     return {"message": f"{len(rows)} candidate(s) for {genre}, {new} still new", "genre": genre,
             "candidates": len(rows), "new": new}

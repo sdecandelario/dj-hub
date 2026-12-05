@@ -7,7 +7,7 @@ from ..config import get_config
 from ..core import genres
 from ..core.discovery import split_artists
 from ..core.library import GENRES, INBOX
-from ..integrations import lastfm
+from ..integrations import deezer
 from ..jobs import handler
 from ..db import session_scope
 from ..models import Candidate, File, Match, Playlist, PlaylistTrack
@@ -22,8 +22,8 @@ def genre_folders():
 
 
 def _similar(client, artist):
-    """Last.fm's similar artists, or None when Last.fm was never asked (stored-only client). A collaboration
-    Last.fm does not know falls back to its first, usually main, artist."""
+    """Deezer's similar artists, or None when Deezer was never asked (stored-only client). A collaboration
+    Deezer does not know falls back to its first, usually main, artist."""
     names = [artist] + split_artists(artist)[:1]
     for name in dict.fromkeys(names):
         try:
@@ -52,9 +52,9 @@ def _playlist_folders(session):
 
 
 def suggestions(session, rows):
-    """{path: {"suggested_genre": {"folder", "reason"} | None, "ask_lastfm": bool}} for Inbox File rows.
-    Last.fm answers are only read from the store; `ask_lastfm` marks a song with no suggestion whose artist
-    Last.fm was never asked about."""
+    """{path: {"suggested_genre": {"folder", "reason"} | None, "ask_deezer": bool}} for Inbox File rows.
+    Deezer answers are only read from the store; `ask_deezer` marks a song with no suggestion whose artist
+    Deezer was never asked about."""
     folders = set(genre_folders())
     index = genres.artist_index((r.artist, r.folder) for r in session.scalars(select(File).where(
         File.area == "library", File.kind == "genre", File.present.is_(True))).all())
@@ -63,7 +63,7 @@ def suggestions(session, rows):
     for m in session.scalars(select(Match).where(Match.path.in_([r.path for r in rows]))).all():
         wanted[m.path].append(m.spotify_id)
     in_playlists = _playlist_folders(session) if wanted else {}
-    stored = lastfm.Lastfm(key="stored", fetch=discovery.stored_fetch(session))
+    stored = deezer.Deezer(fetch=discovery.stored_fetch(session))
     out = {}
     for r in rows:
         playlists = {}
@@ -72,7 +72,7 @@ def suggestions(session, rows):
         similar = _similar(stored, r.artist) if r.artist else []
         hit = genres.suggest(r.artist, index, folders, candidate=found_for.get(discovery.key_for(r.artist, r.title)),
                              playlists=playlists, similar=similar)
-        out[r.path] = {"suggested_genre": hit, "ask_lastfm": hit is None and similar is None}
+        out[r.path] = {"suggested_genre": hit, "ask_deezer": hit is None and similar is None}
     return out
 
 
@@ -83,22 +83,22 @@ def inbox_rows(session):
 
 @handler("suggest_genres")
 def run_suggest(ctx):
-    """Ask Last.fm for the similar artists of the Inbox artists with no suggestion yet (no files change)."""
+    """Ask Deezer for the similar artists of the Inbox artists with no suggestion yet (no files change)."""
     with session_scope() as s:
         rows = inbox_rows(s)
         found = suggestions(s, rows)
-        artists = sorted({r.artist for r in rows if found[r.path]["ask_lastfm"]})
+        artists = sorted({r.artist for r in rows if found[r.path]["ask_deezer"]})
     try:
-        client = lastfm.Lastfm(fetch=discovery.cached_fetch())
+        client = deezer.Deezer(fetch=discovery.cached_fetch())
         for i, artist in enumerate(artists):
             ctx.check()
             ctx.progress(i, len(artists), artist)
             _similar(client, artist)
-    except lastfm.LastfmError as exc:
+    except deezer.DeezerError as exc:
         raise ValueError(str(exc))
     with session_scope() as s:
         rows = inbox_rows(s)
         found = suggestions(s, rows)
         suggested = sum(1 for r in rows if found[r.path]["suggested_genre"])
-    return {"message": f"Asked Last.fm about {len(artists)} artist(s); {suggested} of {len(rows)} "
+    return {"message": f"Asked Deezer about {len(artists)} artist(s); {suggested} of {len(rows)} "
                        f"{INBOX} song(s) have a suggestion", "artists": len(artists), "suggested": suggested}

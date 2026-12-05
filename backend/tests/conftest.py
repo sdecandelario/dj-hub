@@ -18,7 +18,7 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setenv("DJ_SOURCES", str(downloads))
     monkeypatch.setenv("DJ_REKORDBOX_DIR", str(tmp_path / "rekordbox"))
     monkeypatch.setenv("DJ_HUB_DB", str(tmp_path / "test.db"))
-    for key in ("SPOTIFY_CLIENT_ID", "SPOTIFY_CLIENT_SECRET", "LASTFM_API_KEY", "SOULSEEK_USERNAME", "SOULSEEK_PASSWORD"):   # never the real .env keys
+    for key in ("SPOTIFY_CLIENT_ID", "SPOTIFY_CLIENT_SECRET", "SOULSEEK_USERNAME", "SOULSEEK_PASSWORD"):   # never the real .env keys
         monkeypatch.delenv(key, raising=False)
     config.reload_config()
     db.reset_engine()

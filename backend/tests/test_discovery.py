@@ -1,7 +1,12 @@
+import io
+import json
+from urllib.parse import parse_qs, quote, unquote, urlsplit
+
 import pytest
 
 from app.core import discovery as d
-from app.integrations.lastfm import Lastfm
+from app.integrations import deezer
+from app.integrations.deezer import Deezer
 from app.db import session_scope
 from app.models import File
 from app.services import discovery as service
@@ -44,13 +49,24 @@ def test_owned_tracks_and_dismissed_are_dropped_and_other_versions_flagged():
     assert out[1]["check"] is not None and out[0]["check"] is None
 
 
-def fake_fetch(params):
-    if params["method"] == "artist.getsimilar":
-        return {"similarartists": {"artist": [{"name": "Newcomer", "match": "0.8"}]}}
-    return {"toptracks": {"track": [{"name": "Fresh"}, {"name": "Known"}]}}
+def fake_deezer(related, tops):
+    """A Deezer `fetch` over {artist: [related names]} and {artist: [titles]}; every name is also its id."""
+    def fetch(request):
+        url = urlsplit(request)
+        if url.path == "search/artist":
+            name = parse_qs(url.query)["q"][0]
+            return {"data": [{"id": quote(name), "name": name}] if name in related or name in tops else []}
+        _, artist, what = url.path.split("/")
+        if what == "related":
+            return {"data": [{"id": quote(n), "name": n} for n in related.get(unquote(artist), [])]}
+        return {"data": [{"title": t} for t in tops.get(unquote(artist), [])]}
+    return fetch
 
 
-def test_service_end_to_end_with_fake_lastfm(env):
+fake_fetch = fake_deezer({"Seed Band": ["Newcomer"]}, {"Newcomer": ["Fresh", "Known"]})
+
+
+def test_service_end_to_end_with_fake_deezer_data(env):
     with session_scope() as s:
         for title in ("One", "Two"):
             s.add(File(path=f"/lib/Genres/EBM & Industrial/{title}.mp3", area="library", kind="genre",
@@ -60,11 +76,11 @@ def test_service_end_to_end_with_fake_lastfm(env):
                    folder="Synth-Pop & New Wave", rel_path="Genres/Synth-Pop & New Wave/Known.mp3",
                    artist="Newcomer", title="Known"))
     with session_scope() as s:
-        result = service.discover(s, "EBM & Industrial", client=Lastfm(key="k", fetch=fake_fetch))
+        result = service.discover(s, "EBM & Industrial", client=Deezer(fetch=fake_fetch))
     assert result["seeds"] == {"Seed Band": 2}
     assert [(c["artist"], c["title"]) for c in result["candidates"]] == [("Newcomer", "Fresh")]
     with session_scope() as s, pytest.raises(service.UnknownGenre):
-        service.discover(s, "Nope", client=Lastfm(key="k", fetch=fake_fetch))
+        service.discover(s, "Nope", client=Deezer(fetch=fake_fetch))
 
 
 def test_split_artists_handles_collaboration_tags():
@@ -81,17 +97,8 @@ def test_acronym_artist_is_recognised_as_owned():
 
 
 def test_unknown_collaboration_seed_is_split_first_artist_gets_full_weight(env):
-    calls = []
-
-    def fetch(params):
-        if params["method"] == "artist.getsimilar":
-            calls.append(params["artist"])
-            known = {"Nine Inch Nails": [{"name": "Skinny Puppy", "match": "1"}]}
-            return {"similarartists": {"artist": known.get(params["artist"], [])}}
-        return {"toptracks": {"track": [{"name": "Assimilate"}]}}
-
-    similar, used = service._similar_for(Lastfm(key="k", fetch=fetch),
-                                         {"Nine Inch Nails & Boyz Noise": 12, "Nine Inch Nails": 5})
+    client = Deezer(fetch=fake_deezer({"Nine Inch Nails": ["Skinny Puppy"]}, {}))
+    similar, used = service._similar_for(client, {"Nine Inch Nails & Boyz Noise": 12, "Nine Inch Nails": 5})
     assert used == {"Nine Inch Nails": 17, "Boyz Noise": 3}  # first artist full weight, others 25%
     assert similar["Nine Inch Nails"] and similar["Boyz Noise"] == []
 
@@ -112,7 +119,7 @@ def _seed_library(s):
 
 
 def _run(s):
-    result = service.discover(s, "EBM & Industrial", client=Lastfm(key="k", fetch=fake_fetch))
+    result = service.discover(s, "EBM & Industrial", client=Deezer(fetch=fake_fetch))
     return service.save(s, result)
 
 
@@ -178,11 +185,9 @@ def test_candidates_api(client, env):
 
 
 def test_discover_job_stores_candidates_and_reports_errors(env, monkeypatch):
-    from app.integrations import lastfm
     from app.jobs import runner
     from app.models import Job
-    monkeypatch.setattr(lastfm, "http_fetch", fake_fetch)
-    monkeypatch.setenv("LASTFM_API_KEY", "k")
+    monkeypatch.setattr(deezer, "http_fetch", fake_fetch)
     with session_scope() as s:
         _seed_library(s)
     job_id = runner.run_sync("discover", {"genre": "EBM & Industrial"}, echo=None)
@@ -202,43 +207,52 @@ def test_genres_endpoint_and_missing_genre(client, env):
     assert client.get("/api/candidates/genres").json() == ["EBM & Industrial"]
 
 
-def test_lastfm_answers_are_cached_for_a_day_without_the_key(env):
+def test_deezer_answers_are_cached_for_a_day(env):
     import datetime as dt
 
-    from app.db import session_scope
-    from app.models import LastfmCache, now
+    from app.models import DeezerCache, now
     from app.services.discovery import cached_fetch
 
     calls = []
-
-    def fetch(params):
-        calls.append(params)
-        return {"error": 6, "message": "bad"} if params["artist"] == "bad" else {"ok": params["artist"]}
-
-    cached = cached_fetch(fetch)
-    params = {"method": "artist.getsimilar", "api_key": "SECRET", "artist": "DAF", "limit": 30}
-    assert cached(params) == {"ok": "DAF"} and cached({**params, "api_key": "OTHER"}) == {"ok": "DAF"}
-    assert len(calls) == 1   # the second call came from the cache, whatever the key
+    cached = cached_fetch(lambda request: calls.append(request) or {"data": []})
+    assert cached("search/artist?q=DAF") == cached("search/artist?q=DAF") == {"data": []}
+    assert len(calls) == 1
     with session_scope() as s:
-        row = s.query(LastfmCache).one()
-        assert "SECRET" not in row.key and "SECRET" not in str(row.payload)
-        row.fetched_at = now() - dt.timedelta(days=2)   # a stale answer is fetched again
-    cached(params)
+        s.query(DeezerCache).one().fetched_at = now() - dt.timedelta(days=2)   # a stale answer is fetched again
+    cached("search/artist?q=DAF")
     assert len(calls) == 2
-    cached({**params, "artist": "bad"}), cached({**params, "artist": "bad"})
-    assert len(calls) == 4   # errors are never cached
 
 
-def test_http_fetch_retries_throttling_and_reports_the_status(monkeypatch):
-    import urllib.error
-    from app.integrations import lastfm
+def test_only_the_artist_with_the_same_name_is_used():
+    asked = []
+
+    def fetch(request):
+        asked.append(request)
+        if request.startswith("search/"):
+            return {"data": [{"id": 1, "name": "DAF Tribute", "nb_fan": 900}, {"id": 2, "name": "D.A.F.", "nb_fan": 5},
+                             {"id": 3, "name": "DAF", "nb_fan": 50}]}
+        if "/related" in request:
+            return {"data": [{"id": 4, "name": "A"}, {"id": 5, "name": "B"}]}
+        return {"data": []}
+
+    client = Deezer(fetch=fetch)
+    assert client.similar_artists("DAF") == [("A", 1.0), ("B", 0.5)]
+    assert asked[1].startswith("artist/3/related")
+    client.top_tracks("B")
+    assert asked[2].startswith("artist/5/top")   # the related artist's id, with no second search
+    assert client.similar_artists("Nobody") == [] and len(asked) == 4
+
+
+@pytest.mark.parametrize("body, calls_made", [({"code": 4, "message": "Quota limit exceeded"}, deezer.RETRIES + 1),
+                                              ({"code": 800, "message": "no data"}, 1)])
+def test_http_fetch_retries_only_throttling_and_reports_the_message(monkeypatch, body, calls_made):
     calls = []
 
     def fake_urlopen(request, timeout):
         calls.append(1)
-        raise urllib.error.HTTPError("https://x", 429, "Too Many Requests", {}, None)
-    monkeypatch.setattr(lastfm.urllib.request, "urlopen", fake_urlopen)
-    monkeypatch.setattr(lastfm.time, "sleep", lambda s: None)
-    with pytest.raises(lastfm.LastfmError, match="HTTP 429"):
-        lastfm.http_fetch({"method": "m"})
-    assert len(calls) == lastfm.RETRIES + 1
+        return io.BytesIO(json.dumps({"error": body}).encode())
+    monkeypatch.setattr(deezer.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(deezer.time, "sleep", lambda s: None)
+    with pytest.raises(deezer.DeezerError, match=body["message"]):
+        deezer.http_fetch("search/artist?q=x")
+    assert len(calls) == calls_made
