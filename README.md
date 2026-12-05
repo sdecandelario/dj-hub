@@ -4,8 +4,8 @@ One local app for the DJ library (by default `~/Documents/DJ Tracks`, set `DJ_TR
 
 - **Playlists**: which tracks of your Spotify playlists are missing, need a check (other version, similar title), or are already in the library. Each track shows the DJ project you tagged its playlist with, and whether a matching download is waiting.
 - **Downloads**: measures new files in the Nicotine and `~/Downloads` folders, groups the versions of each song, flags transcodes, decode errors, other edits, compilations and copies turned far down (4 LU or more quieter than another version), and suggests the best one. You listen, pick, and move: the kept version goes to `00 Inbox`, the others to `00 Rejected/<song>`.
-- **Discover**: new songs for a genre folder. Last.fm finds artists similar to the ones you already have there, ranks them by how many of your artists point to them, and lists their top tracks you do not own. Mark each one Want or Dismiss (dismissed songs never come back). Songs already in one of your Spotify playlists are flagged. Nothing here changes your files.
-- **Library**: browse Inbox, Rejected, genres and sessions; select a song to play it, see its copies, playlists and loudness history; set its genre, add it to a session, send it to the Trash. Sort the whole Inbox in one go: each song's genre comes pre-filled when the library is sure (the folder of the artist's other songs, the folder Discover found it for, where most of the Spotify playlist that wants it lives, or, after "Suggest with Last.fm", where its similar artists are); check it, change it, then Sort (an Inbox song already in the library is flagged: replace the old genre copy, or discard the new file to `00 Rejected`), fix missing tags, rename Inbox files (artist and title), and rename selected songs to `Artist - Title` from their tags.
+- **Discover**: new songs for a genre folder. Deezer finds artists related to the ones you already have there, ranks them by how many of your artists point to them, and lists their top tracks you do not own. Mark each one Want or Dismiss (dismissed songs never come back). Songs already in one of your Spotify playlists are flagged. Nothing here changes your files.
+- **Library**: browse Inbox, Rejected, genres and sessions; select a song to play it, see its copies, playlists and loudness history; set its genre, add it to a session, send it to the Trash. Sort the whole Inbox in one go: each song's genre comes pre-filled when the library is sure (the folder of the artist's other songs, the folder Discover found it for, where most of the Spotify playlist that wants it lives, or, after "Suggest with Deezer", where its similar artists are); check it, change it, then Sort (an Inbox song already in the library is flagged: replace the old genre copy, or discard the new file to `00 Rejected`), fix missing tags, rename Inbox files (artist and title), and rename selected songs to `Artist - Title` from their tags.
 - **Analysis**: loudness runs (LUFS, true peak, LRA), compared with a reference run. Start a run from the Library (selected songs, a folder or the whole library); the Analysis page shows the runs and results. Every run is kept.
 - **Rekordbox**: the tracks Rekordbox's export logs say are missing, and where each file is now (moved by a batch, replaced, or found by name). Read only.
 - **History**: every job and every file change. Applied changes can be undone.
@@ -35,7 +35,7 @@ DJ Tracks/
   Sessions/<session>/    copies of songs for a session
 ```
 
-Try it on a copy of your music first: it moves and renames files (always previewed, and undoable). Spotify, Last.fm and Soulseek are each optional and set up below.
+Try it on a copy of your music first: it moves and renames files (always previewed, and undoable). Spotify and Soulseek are each optional and set up below.
 
 `make dev` runs the API with auto-reload and the Vite dev server (http://127.0.0.1:5173).
 
@@ -47,9 +47,9 @@ Playlists are read through the Spotify Web API, which needs a login:
 2. Copy `.env.dist` to `.env` (git-ignored) and fill in `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET`.
 3. Settings → **Connect Spotify**. The login is saved in `data/spotify_token.json` (git-ignored, readable only by you).
 
-## Last.fm
+## Deezer
 
-Discover needs a free Last.fm API key (https://www.last.fm/api/account/create; the callback URL can stay empty). Put it in `.env` as `LASTFM_API_KEY`. The key is never printed.
+Discover and the Inbox genre suggestions read Deezer's public catalogue: no account or key is needed. Only artist names are sent.
 
 ## Soulseek
 
@@ -105,7 +105,7 @@ make migration m="..."  # after changing backend/app/models.py
 ```
 
 - `backend/app/core`: tags, names, audio, library rules, download ranking and matching (no database or web code).
-- `backend/app/integrations`: the Spotify, Last.fm and Soulseek clients (network, login file, env vars).
+- `backend/app/integrations`: the Spotify, Deezer and Soulseek clients (network, login file, env vars).
 - `backend/app/services`: use cases (library batches, analysis, downloads review, playlists).
 - `backend/app/api`: HTTP routes under `/api`. `backend/app/jobs.py`: background jobs with progress.
 - `frontend/src/pages`: one file per page.

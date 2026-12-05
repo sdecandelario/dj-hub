@@ -117,7 +117,7 @@ export default function Library() {
   const chosen = sortable.length
   const discards = sortable.filter(f => discarding[f.rel_path]).length
   const duplicates = files.data?.filter(f => f.in_library?.length).length ?? 0
-  const unasked = new Set(files.data?.filter(f => f.ask_lastfm && !discarding[f.rel_path] && !replaces(f)).map(f => f.artist)).size
+  const unasked = new Set(files.data?.filter(f => f.ask_deezer && !discarding[f.rel_path] && !replaces(f)).map(f => f.artist)).size
   // The selection can include files hidden by the current search.
   const checkedFiles = [...checked.values()]
   const listedChecked = files.data?.filter(f => checked.has(f.rel_path)).length ?? 0
@@ -176,9 +176,9 @@ export default function Library() {
             {kind === 'inbox' && (
               <>
                 {unasked > 0 && (
-                  <button className="small" disabled={suggesting} title="Ask Last.fm for similar artists you already own, to suggest a genre"
+                  <button className="small" disabled={suggesting} title="Ask Deezer for similar artists you already own, to suggest a genre"
                     onClick={() => startJob('suggest_genres')}>
-                    {suggesting ? 'Asking Last.fm…' : `Suggest with Last.fm (${plural(unasked, 'artist')})`}
+                    {suggesting ? 'Asking Deezer…' : `Suggest with Deezer (${plural(unasked, 'artist')})`}
                   </button>
                 )}
                 <button className="small" disabled={!renames.length} onClick={saveNames}>Save {renames.length || ''} name change{renames.length === 1 ? '' : 's'}</button>
@@ -189,7 +189,7 @@ export default function Library() {
             )}
           </div>
           {kind === 'inbox' && !!files.data?.length && (
-            <p className="muted">Choose a genre and any sessions per song, then <b>Sort</b>. <b>+ New…</b> creates a folder when the batch is applied. A <i>suggested</i> genre comes from the artist's other songs, Discover, your playlists or Last.fm: check it before sorting.</p>
+            <p className="muted">Choose a genre and any sessions per song, then <b>Sort</b>. <b>+ New…</b> creates a folder when the batch is applied. A <i>suggested</i> genre comes from the artist's other songs, Discover, your playlists or Deezer: check it before sorting.</p>
           )}
           {kind === 'inbox' && duplicates > 0 && (
             <div className="callout warn">

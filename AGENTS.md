@@ -59,7 +59,7 @@ DJ Hub never changes Rekordbox: its Rekordbox page only reads the export logs (`
 ### Layout
 
 - `backend/app/core`: file, tag and matching logic. Keep it free of database and web code.
-- `backend/app/integrations`: the Spotify, Last.fm and Soulseek clients (network, login file, environment variables).
+- `backend/app/integrations`: the Spotify, Deezer and Soulseek clients (network, login file, environment variables).
 - `backend/app/services`: use cases. `backend/app/api`: HTTP routes.
 - `backend/app/cli.py`: the `djhub` command.
 - `frontend/src/pages`: one file per page.
@@ -81,11 +81,11 @@ Ask first:
 - Refreshing Spotify playlists: it calls Spotify and rewrites the stored playlists.
 - `djhub soulseek` or the Download button: it logs in to Soulseek, downloads into `<first download folder>/Soulseek` and shares the library's `Genres` folder (read-only) while connected. It does not change the library; downloads go through the normal review and intake.
 
-`djhub discover` needs no approval: it changes no files, though it calls Last.fm and stores the candidates. Candidates come only from its output; the agent's part is reviewing how they fit.
+`djhub discover` needs no approval: it changes no files, though it calls Deezer and stores the candidates. Candidates come only from its output; the agent's part is reviewing how they fit.
 
 ### Secrets
 
-Never read or print `.env`, `data/spotify_token.json`, `~/.zprofile` or `~/.zshrc`. `.env` (git-ignored, template in `.env.dist`) holds the Spotify keys, the Last.fm key and the Soulseek login.
+Never read or print `.env`, `data/spotify_token.json`, `~/.zprofile` or `~/.zshrc`. `.env` (git-ignored, template in `.env.dist`) holds the Spotify keys and the Soulseek login.
 
 ### Pull requests
 

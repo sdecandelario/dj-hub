@@ -111,8 +111,8 @@ export type LibraryFile = {
   in_library?: { id: number; rel_path: string; kind: string; folder: string; match: 'file' | 'name' | 'similar'; integrated_lufs: number | null }[]
   /** Inbox rows only: the genre folder the library is sure about, with why. */
   suggested_genre?: { folder: string; reason: string } | null
-  /** Inbox rows only: no suggestion, and Last.fm was never asked about this artist. */
-  ask_lastfm?: boolean
+  /** Inbox rows only: no suggestion, and Deezer was never asked about this artist. */
+  ask_deezer?: boolean
 }
 
 export type Measurement = {
