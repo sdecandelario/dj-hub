@@ -20,7 +20,6 @@ djhub = "app.cli:main"
 [dependency-groups]
 dev = [
     "pytest>=8",
-    "httpx>=0.27",
     "ruff>=0.17.5",
     "httpx2>=2.16.0",
 ]

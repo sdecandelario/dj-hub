@@ -4,7 +4,7 @@ Instructions for coding agents working in this repository. "The user" is the mai
 
 ## The project
 
-DJ Hub is a local macOS app that manages a DJ library: Spotify playlists, downloads review, new-song discovery, loudness analysis and previewed, undoable file changes. `README.md` describes what it does and how to set it up. It is public and open source (GPL-3.0-or-later), built for one user, never deployed, with no support promise.
+DJ Hub is a local macOS and Linux app that manages a DJ library: Spotify playlists, downloads review, new-song discovery, loudness analysis and previewed, undoable file changes. `README.md` describes what it does and how to set it up. It is public and open source (GPL-3.0-or-later), built for one user, never deployed, with no support promise.
 
 What follows from that:
 

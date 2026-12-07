@@ -33,7 +33,7 @@ export default function Home() {
       </div>
       <ErrorNote error={error} />
       {settings.data?.missing_tools.length ? (
-        <div className="callout danger">Missing: {settings.data.missing_tools.join(', ')}. Install with <code>brew install ffmpeg</code>.</div>
+        <div className="callout danger">Missing: {settings.data.missing_tools.join(', ')}. Install it and restart the app.</div>
       ) : null}
       {empty && (
         <div className="callout info">
