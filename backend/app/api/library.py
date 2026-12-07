@@ -1,5 +1,6 @@
 """Library browsing, file details, audio streaming and file batches."""
 import subprocess
+import sys
 from pathlib import Path
 from typing import Literal
 
@@ -148,7 +149,9 @@ def reveal(file_id: int, session=Depends(get_session, scope="function")):
     row = session.get(File, file_id)
     if row is None or not Path(row.path).exists() or not _allowed(row.path):
         raise HTTPException(404, "File not available")
-    subprocess.run(["open", "-R", row.path], check=False)
+    # Finder can select the file; on Linux, open the folder that holds it.
+    command = ["open", "-R", row.path] if sys.platform == "darwin" else ["xdg-open", str(Path(row.path).parent)]
+    subprocess.run(command, check=False)
     return {"ok": True}
 
 

@@ -58,8 +58,13 @@ def test_reveal_refuses_outside_files_without_running_open(client, env, monkeypa
     outside = fake_audio(env.tmp / "secret" / "x.mp3")
     assert client.post(f"/api/files/{indexed(env, outside)}/reveal").status_code == 404
     inside = fake_audio(env.root / "00 Inbox" / "A - One.mp3")
-    assert client.post(f"/api/files/{indexed(env, inside)}/reveal").status_code == 200
-    assert len(calls) == 1 and calls[0][0][:2] == ["open", "-R"]
+    file_id = indexed(env, inside)
+    assert client.post(f"/api/files/{file_id}/reveal").status_code == 200
+    assert len(calls) == 1
+    for platform, command in (("darwin", ["open", "-R", str(inside)]), ("linux", ["xdg-open", str(inside.parent)])):
+        monkeypatch.setattr(api.sys, "platform", platform)
+        client.post(f"/api/files/{file_id}/reveal")
+        assert calls[-1][0] == command
 
 
 # --- downloads --------------------------------------------------------------------------

@@ -131,7 +131,7 @@ export default function Rekordbox() {
                               )}
                               <div className="row" style={{ marginTop: 4 }}>
                                 <button className="small" onClick={() => copy(now, t.old_path)}>{copied === t.old_path ? 'Copied' : 'Copy path'}</button>
-                                {fileId && <button className="small" onClick={() => attempt(api.post(`/files/${fileId}/reveal`))}>Show in Finder</button>}
+                                {fileId && <button className="small" onClick={() => attempt(api.post(`/files/${fileId}/reveal`))}>Show in folder</button>}
                               </div>
                             </>
                           ) : <div><small className="muted">No trace in the library. Download it again, or restore it from the Trash.</small></div>}

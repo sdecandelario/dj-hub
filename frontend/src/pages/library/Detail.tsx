@@ -49,7 +49,7 @@ export function Detail({ id, tree, player, onClose }: { id: number; tree: Tree; 
         <dt>BPM tag</dt><dd>{data.bpm || '—'}</dd>
       </dl>
       <div className="row" style={{ marginBottom: 12 }}>
-        <button className="small" onClick={() => attempt(api.post(`/files/${data.id}/reveal`))}>Show in Finder</button>
+        <button className="small" onClick={() => attempt(api.post(`/files/${data.id}/reveal`))}>Show in folder</button>
         <button className="small" onClick={() => startJob('analyze', { path: data.path })}>Analyze</button>
         <button className="small danger" onClick={trash}>Send to Trash</button>
       </div>

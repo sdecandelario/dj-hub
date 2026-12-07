@@ -5,21 +5,29 @@ One local app for the DJ library (by default `~/Documents/DJ Tracks`, set `DJ_TR
 - **Playlists**: which tracks of your Spotify playlists are missing, need a check (other version, similar title), or are already in the library. Each track shows the DJ project you tagged its playlist with, and whether a matching download is waiting.
 - **Downloads**: measures new files in the Nicotine and `~/Downloads` folders, groups the versions of each song, flags transcodes, decode errors, other edits, compilations and copies turned far down (4 LU or more quieter than another version), and suggests the best one. You listen, pick, and move: the kept version goes to `00 Inbox`, the others to `00 Rejected/<song>`.
 - **Discover**: new songs for a genre folder. Deezer finds artists related to the ones you already have there, ranks them by how many of your artists point to them, and lists their top tracks you do not own. Mark each one Want or Dismiss (dismissed songs never come back). Songs already in one of your Spotify playlists are flagged. Nothing here changes your files.
-- **Library**: browse Inbox, Rejected, genres and sessions; select a song to play it, see its copies, playlists and loudness history; set its genre, add it to a session, send it to the Trash. Sort the whole Inbox in one go: each song's genre comes pre-filled when the library is sure (the folder of the artist's other songs, the folder Discover found it for, where most of the Spotify playlist that wants it lives, or, after "Suggest with Deezer", where its similar artists are); check it, change it, then Sort (an Inbox song already in the library is flagged: replace the old genre copy, or discard the new file to `00 Rejected`), fix missing tags, rename Inbox files (artist and title), and rename selected songs to `Artist - Title` from their tags.
+- **Library**: your Inbox, Rejected, genre and session folders.
+  - Browse them, play a song, and see its copies, playlists and loudness history. Set its genre, add it to a session or send it to the Trash.
+  - Sort the whole Inbox in one go. A song's genre comes pre-filled when the library is sure: the folder of the artist's other songs, the folder Discover found it for, where most of the Spotify playlist that wants it lives, or, after "Suggest with Deezer", where its similar artists are. Check it, change it, then Sort. An Inbox song already in the library is flagged: replace the old genre copy, or discard the new file to `00 Rejected`.
+  - Fix missing tags, rename Inbox files (artist and title), and rename selected songs to `Artist - Title` from their tags.
+- **Songs**: every song in Genres and Sessions in one table, with the folders that hold it.
 - **Analysis**: loudness runs (LUFS, true peak, LRA), compared with a reference run. Start a run from the Library (selected songs, a folder or the whole library); the Analysis page shows the runs and results. Every run is kept.
 - **Rekordbox**: the tracks Rekordbox's export logs say are missing, and where each file is now (moved by a batch, replaced, or found by name). Read only.
 - **History**: every job and every file change. Applied changes can be undone.
 
-It runs natively on the Mac (no Docker): it needs direct access to the music folders, the Trash and Finder.
+Playlists, Discover, Library and Rekordbox can export their lists as CSV.
 
-This is a personal tool, published so others can read, fork and adapt it. It is built for one DJ's workflow: **macOS only**, one user, MP3-oriented, with a fixed library layout. There is no support promise, and anything (including the database schema) may change without a migration path.
+It runs natively on macOS or Linux (no Docker): it needs direct access to the music folders, the Trash and the file manager.
+
+This is a personal tool, published so others can read, fork and adapt it. It is built for one DJ's workflow: **macOS or Linux** (not Windows), one user, MP3-oriented, with a fixed library layout. There is no support promise, and anything (including the database schema) may change without a migration path.
 
 ## Setup
 
-You need [Homebrew](https://brew.sh), `uv` (it installs Python 3.12 or newer), Node (tested with 26) and `ffmpeg`.
+You need [`uv`](https://docs.astral.sh/uv/) (it installs Python 3.12 or newer), the current Node LTS and `ffmpeg`. On macOS, [Homebrew](https://brew.sh) installs all three; on Linux, use the uv installer, your Node version manager and your package manager.
 
 ```sh
-brew install uv node ffmpeg
+brew install uv node ffmpeg   # macOS
+git clone https://github.com/sdecandelario/dj-hub.git
+cd dj-hub
 mkdir -p ~/Documents/"DJ Tracks"/{"00 Inbox",Genres,Sessions}
 make setup
 make start              # http://127.0.0.1:8000
@@ -55,11 +63,18 @@ Discover and the Inbox genre suggestions read Deezer's public catalogue: no acco
 
 Optional. Put `SOULSEEK_USERNAME` and `SOULSEEK_PASSWORD` in `.env` (logging in with a new username creates the account).
 
+The Download button on a Discover or Playlists row, or "Download selected" for several ticked songs (or `djhub soulseek "Artist Title" ...`), searches Soulseek in one session for MP3 files of 320 kbps or better and downloads up to 10 versions of each song into the `Soulseek` folder inside the first download folder, so the Downloads page can pick the best one. It connects only while it runs. Minimum bitrate and versions per song are in Settings.
+
 **While a download runs, your whole `Genres` folder is shared (read-only) with other Soulseek users.** You are responsible for what you download and share: follow the copyright law where you live and the Soulseek rules.
 
 ## Safety
 
-- Audio data and Rekordbox are never modified, and measuring only reads. Tags and names change only in previewed batches (all undoable): moving a kept download to `00 Inbox` writes its artist and title tags, "Fix tags" fills missing artist/title tags (and, if you ask, the genre tag), songs are named `Artist - Title.mp3` from their tags (`rename-files`, every copy alike, and on every move out of `00 Inbox`), and `retag` corrects the artist or title tag and renames every copy to match.
+- Audio data and Rekordbox are never modified, and measuring only reads.
+- Tags and names change only in previewed batches:
+  - Moving a kept download to `00 Inbox` writes its artist and title tags.
+  - "Fix tags" fills missing artist and title tags (and, if you ask, the genre tag).
+  - Songs are named `Artist - Title.mp3` from their tags, every copy alike (`rename-files`, and every move out of `00 Inbox`).
+  - `retag` corrects the artist or title tag and renames every copy to match.
 - Every file change is planned first and shown for confirmation. Nothing is deleted: removals go to the Trash. Each applied change is a batch you can undo from History.
 - A song keeps exactly one genre folder; sessions hold copies.
 - If files change between the preview and Apply, nothing is done and you are asked to preview again.
@@ -79,8 +94,6 @@ uv run --project backend djhub undo --apply
 
 The skills in `.claude/skills/` (`dj-library`, `dj-discover`) let [Claude Code](https://claude.com/claude-code) use the same commands. They are optional: the web app and `djhub` work without them. Copy `PROFILES.example.md` to `PROFILES.md` (git-ignored) to tell the skills about your DJ projects.
 
-- **Soulseek**: the Download button on a Discover or Playlists row, or "Download selected" for several ticked songs (or `djhub soulseek "Artist Title" ...`), searches Soulseek in one session for MP3 files of 320 kbps or better and downloads up to 10 versions of each song into the `Soulseek` folder inside the first download folder, so the Downloads page can pick the best one. It connects only while it runs, and shares `Genres` (read-only) meanwhile. Minimum bitrate and versions per song are in Settings.
-
 Other commands: `scan`, `find`, `remove`, `fix-tags`, `retag`, `rename-files`, `intake`, `intake-decided`, `dupes`, `history`, `review`, `analyze`, `refresh-playlists`, `scan-library`, and for new music `discover`, `candidates`, `mark`, `soulseek`.
 
 ## Configuration
@@ -90,8 +103,8 @@ Secrets live in `.env` (copy `.env.dist`); the app and `djhub` read it at start,
 | Variable | Default |
 | --- | --- |
 | `DJ_TRACKS_ROOT` | `~/Documents/DJ Tracks` |
-| `DJ_TRASH` | `~/.Trash` |
-| `DJ_SOURCES` | Nicotine downloads and `~/Downloads` (or set them in Settings) |
+| `DJ_TRASH` | `~/.Trash` (macOS), `~/.local/share/Trash/files` (Linux: restore with Undo in the app, not from the file manager) |
+| `DJ_SOURCES` | Nicotine downloads and `~/Downloads` (or set them in Settings); separate folders with `:` |
 | `DJ_REKORDBOX_DIR` | `~/Documents/rekordbox` (Rekordbox export logs, read only) |
 | `DJ_HUB_DB` | `data/dj-hub.db` in the project (git-ignored) |
 | `DJ_HUB_FRONTEND` | Where the app sends you after the Spotify login (set by `make dev` to the Vite server) |
