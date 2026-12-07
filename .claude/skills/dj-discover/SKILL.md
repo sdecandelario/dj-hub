@@ -1,14 +1,14 @@
 ---
 name: dj-discover
-description: Find new songs to add to one of the genre folders in the DJ library. Use when the user wants new music, suggestions, "songs like my X folder", or tracks for one of their DJ projects. Candidates come from Deezer data through dj-hub; Claude only reviews them.
+description: Find new songs for one of the genre or session folders in the DJ library. Use when the user wants new music, suggestions, "songs like my X folder or session", or tracks for one of their DJ projects. Candidates come from Deezer data through dj-hub; Claude only reviews them.
 ---
 
 # DJ discover
 
-Candidates come from real data, never from memory. `djhub discover` reads the artists in a genre folder, asks Deezer for related artists, ranks them by how many of the folder's artists point to them, and drops every song already in the library. It is read-only: no files, tags or playlists change.
+Candidates come from real data, never from memory. `djhub discover` reads the artists in a genre or session folder, asks Deezer for related artists, ranks them by how many of the folder's artists point to them, and drops every song already in the library. It is read-only: no files, tags or playlists change.
 
 ```sh
-uv run --project backend djhub discover "<genre folder>" [--artists N] [--tracks N (default 2)] [--json]
+uv run --project backend djhub discover "Genres/<name>"|"Sessions/<name>" [--artists N] [--tracks N (default 2)] [--json]
 ```
 
 No account or key is needed. An artist Deezer does not list under the same name adds nothing.
@@ -16,7 +16,7 @@ No account or key is needed. An artist Deezer does not list under the same name 
 Results are saved in the dj-hub database (not in the library), so they persist between sessions:
 
 ```sh
-uv run --project backend djhub candidates [--status new|wanted|dismissed|in_library] [--genre "<folder>"]
+uv run --project backend djhub candidates [--status new|wanted|dismissed|in_library] [--folder "Genres/<name>"|"Sessions/<name>"]
 uv run --project backend djhub mark wanted|dismissed|new ID [ID ...]
 ```
 
@@ -24,8 +24,8 @@ Each line shows the candidate ID, the "because" seeds, `[you already own N ...]`
 
 ## Workflow
 
-1. Get the genre folder names with `djhub status` (do not invent folders).
-2. Run `djhub discover "<genre>"`. Show the list with the "because" reasons.
+1. Get the genre and session folder names with `djhub status` (do not invent folders).
+2. Run `djhub discover "Genres/<name>"` (or `"Sessions/<name>"`). Show the list with the "because" reasons.
 3. Review the top candidates against the project profiles in `PROFILES.md`: name the project(s) each track fits, say so when it fits none (skip this if the file does not exist). Do not add tracks that are not in the command output.
 4. Flag `[check: you may have ...]` items (other version or similar title) and `[in playlist ...]` items, so the user does not buy twice.
 5. Mark what the user picks with `djhub mark wanted ...` and what they reject with `djhub mark dismissed ...`. Ask before dismissing, since it is permanent unless marked `new` again.

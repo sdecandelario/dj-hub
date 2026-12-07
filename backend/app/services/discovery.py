@@ -1,11 +1,11 @@
-"""Discovery use case: new songs for one genre folder (read-only, never touches files)."""
+"""Discovery use case: new songs for one genre or session folder (read-only, never touches files)."""
 import datetime as dt
 from concurrent.futures import ThreadPoolExecutor
 
 from sqlalchemy import select
 
 from ..core import discovery, matching
-from ..core.library import GENRES
+from ..core.library import GENRES, SESSIONS
 from ..integrations import deezer
 from ..db import session_scope
 from ..jobs import handler
@@ -13,25 +13,37 @@ from ..models import Candidate, File, DeezerCache, Playlist, PlaylistTrack, now
 from .playlists import library_entries
 
 
-class UnknownGenre(ValueError):
+class UnknownFolder(ValueError):
     pass
 
 
-def genre_names(session):
-    rows = session.scalars(select(File.folder).where(File.area == "library", File.kind == "genre",
-                                                     File.present.is_(True)).distinct()).all()
-    return sorted(rows)
+# A session has about one song per artist, so it needs more seed artists than a genre folder to be
+# represented: with few, the ties are cut alphabetically.
+KINDS = {"genre": (GENRES, 15), "session": (SESSIONS, 40)}   # kind: (top folder, seed artists)
 
 
-def seeds_for(session, genre):
-    """{artist: track count} for the songs in Genres/<genre>."""
-    artists = session.scalars(select(File.artist).where(
-        File.area == "library", File.kind == "genre", File.folder == genre, File.present.is_(True))).all()
+def _library_files(*where):
+    return select(File).where(File.area == "library", File.present.is_(True), *where)
+
+
+def folder_names(session):
+    """Every folder discovery can start from, as 'Genres/<name>' or 'Sessions/<name>'."""
+    rows = session.execute(_library_files(File.kind.in_(KINDS))
+                           .with_only_columns(File.kind, File.folder).distinct()).all()
+    return sorted(f"{KINDS[kind][0]}/{name}" for kind, name in rows)
+
+
+def seeds_for(session, folder):
+    """({artist: track count}, seed artists to use) for the songs in a genre or session folder."""
+    top, _, name = folder.partition("/")
+    kind = next((k for k, (t, _) in KINDS.items() if t == top), None)
+    artists = session.scalars(_library_files(File.kind == kind, File.folder == name)
+                              .with_only_columns(File.artist)).all()
     weights = discovery.seed_weights(artists)
     if not weights:
-        names = ", ".join(genre_names(session)) or f"none found under {GENRES}/"
-        raise UnknownGenre(f"No songs in genre folder '{genre}'. Genre folders: {names}")
-    return weights
+        names = ", ".join(folder_names(session)) or f"none found under {GENRES}/ or {SESSIONS}/"
+        raise UnknownFolder(f"No songs in folder '{folder}'. Folders: {names}")
+    return weights, KINDS[kind][1]
 
 
 COLLAB_SHARE = 0.25
@@ -102,15 +114,15 @@ def cached_fetch(fetch=None, days=CACHE_DAYS):
     return cached
 
 
-def discover(session, genre, client=None, seed_limit=15, artist_limit=20, tracks_per_artist=2):
-    """Ranked candidates for a genre folder.
+def discover(session, folder, client=None, artist_limit=20, tracks_per_artist=2):
+    """Ranked candidates for a genre or session folder.
 
-    Uses the `seed_limit` heaviest artists of the folder as seeds, scores their similar
+    Uses the heaviest artists of the folder as seeds (how many depends on its kind), scores their similar
     artists, and returns the top tracks of the best `artist_limit` artists that are not
     owned anywhere in the library.
     """
     client = client or deezer.Deezer(fetch=cached_fetch())
-    seeds = seeds_for(session, genre)
+    seeds, seed_limit = seeds_for(session, folder)
     top_seeds = dict(sorted(seeds.items(), key=lambda kv: (-kv[1], kv[0]))[:seed_limit])
     similar, top_seeds = _similar_for(client, top_seeds)
     artists = discovery.score_artists(top_seeds, similar)[:artist_limit]
@@ -118,7 +130,7 @@ def discover(session, genre, client=None, seed_limit=15, artist_limit=20, tracks
     tracks = dict(zip(names, _map(lambda name: client.top_tracks(name, limit=tracks_per_artist), names)))
     candidates = discovery.candidate_tracks(artists, tracks, library_entries(session),
                                             dismissed=dismissed_keys(session))
-    return {"genre": genre, "seeds": top_seeds, "candidates": candidates}
+    return {"folder": folder, "seeds": top_seeds, "candidates": candidates}
 
 
 STATUSES = ("new", "wanted", "dismissed")
@@ -136,15 +148,17 @@ def dismissed_keys(session):
 
 def save(session, result):
     """Store a discover() result. New songs start as 'new'; songs already stored keep their
-    status (wanted stays wanted) and only get a fresh score and reasons. Returns the rows."""
+    status (wanted stays wanted). Each folder that finds a song keeps its own score and reasons.
+    Returns the rows."""
     rows = []
     for c in result["candidates"]:
         key = key_for(c["artist"], c["title"])
         row = session.scalar(select(Candidate).where(Candidate.key == key))
         if row is None:
-            row = Candidate(key=key, genre=result["genre"], artist=c["artist"], title=c["title"])
+            row = Candidate(key=key, found_in={}, artist=c["artist"], title=c["title"])
             session.add(row)
-        row.score, row.because, row.you_own, row.check = c["score"], c["because"], c["you_own"], c["check"]
+        row.found_in = {**row.found_in, result["folder"]: {"score": c["score"], "because": c["because"]}}
+        row.you_own, row.check = c["you_own"], c["check"]
         rows.append(row)
     session.flush()
     return rows
@@ -203,35 +217,41 @@ class _PlaylistIndex:
         return found
 
 
-def list_candidates(session, status=None, genre=None):
-    """Stored candidates, best first, each with the playlists that already have the song."""
-    query = select(Candidate).order_by(Candidate.score.desc(), Candidate.id)
+def list_candidates(session, status=None, folder=None):
+    """Stored candidates, best first, each with the playlists that already have the song. `score` and
+    `because` are those of `folder`, or without one those of the folder that scores it highest."""
+    query = select(Candidate)
     if status:
         query = query.where(Candidate.status == status)
-    if genre:
-        query = query.where(Candidate.genre == genre)
     index = _PlaylistIndex(session)
-    return [{
-        "id": c.id, "genre": c.genre, "artist": c.artist, "title": c.title, "status": c.status,
-        "score": c.score, "because": c.because, "you_own": c.you_own, "check": c.check,
-        "in_playlists": index.lookup(c.artist, c.title),
-    } for c in session.scalars(query).all()]
+    out = []
+    for c in session.scalars(query.order_by(Candidate.id)).all():
+        if folder and folder not in c.found_in:
+            continue
+        found = c.found_in[folder] if folder else max(c.found_in.values(), key=lambda f: f["score"])
+        out.append({
+            "id": c.id, "artist": c.artist, "title": c.title, "status": c.status, "found_in": c.found_in,
+            "score": found["score"], "because": found["because"], "you_own": c.you_own, "check": c.check,
+            "in_playlists": index.lookup(c.artist, c.title),
+        })
+    return sorted(out, key=lambda r: -r["score"])
 
 
 @handler("discover")
 def run_discover(ctx):
-    """params: {"genre": "<genre folder>"}. Asks Deezer, stores the candidates (no files change)."""
-    genre = ctx.params.get("genre")
-    if not genre:
-        raise ValueError("Pick a genre folder")
-    ctx.progress(message=f"Reading the artists in {genre} and asking Deezer (about 30 seconds)")
+    """params: {"folder": "Genres/<name>" or "Sessions/<name>"}. Asks Deezer, stores the candidates
+    (no files change)."""
+    folder = ctx.params.get("folder")
+    if not folder:
+        raise ValueError("Pick a genre or session folder")
+    ctx.progress(message=f"Reading the artists in {folder} and asking Deezer (under a minute)")
     try:
         with session_scope() as s:
-            result = discover(s, genre)
+            result = discover(s, folder)
             ctx.check()
             rows = save(s, result)
             new = sum(1 for r in rows if r.status == "new")
-    except (UnknownGenre, deezer.DeezerError) as exc:
+    except (UnknownFolder, deezer.DeezerError) as exc:
         raise ValueError(str(exc))
-    return {"message": f"{len(rows)} candidate(s) for {genre}, {new} still new", "genre": genre,
+    return {"message": f"{len(rows)} candidate(s) for {folder}, {new} still new", "folder": folder,
             "candidates": len(rows), "new": new}

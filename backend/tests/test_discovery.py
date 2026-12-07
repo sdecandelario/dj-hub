@@ -76,11 +76,11 @@ def test_service_end_to_end_with_fake_deezer_data(env):
                    folder="Synth-Pop & New Wave", rel_path="Genres/Synth-Pop & New Wave/Known.mp3",
                    artist="Newcomer", title="Known"))
     with session_scope() as s:
-        result = service.discover(s, "EBM & Industrial", client=Deezer(fetch=fake_fetch))
+        result = service.discover(s, "Genres/EBM & Industrial", client=Deezer(fetch=fake_fetch))
     assert result["seeds"] == {"Seed Band": 2}
     assert [(c["artist"], c["title"]) for c in result["candidates"]] == [("Newcomer", "Fresh")]
-    with session_scope() as s, pytest.raises(service.UnknownGenre):
-        service.discover(s, "Nope", client=Deezer(fetch=fake_fetch))
+    with session_scope() as s, pytest.raises(service.UnknownFolder):
+        service.discover(s, "Genres/Nope", client=Deezer(fetch=fake_fetch))
 
 
 def test_split_artists_handles_collaboration_tags():
@@ -119,7 +119,7 @@ def _seed_library(s):
 
 
 def _run(s):
-    result = service.discover(s, "EBM & Industrial", client=Deezer(fetch=fake_fetch))
+    result = service.discover(s, "Genres/EBM & Industrial", client=Deezer(fetch=fake_fetch))
     return service.save(s, result)
 
 
@@ -190,21 +190,50 @@ def test_discover_job_stores_candidates_and_reports_errors(env, monkeypatch):
     monkeypatch.setattr(deezer, "http_fetch", fake_fetch)
     with session_scope() as s:
         _seed_library(s)
-    job_id = runner.run_sync("discover", {"genre": "EBM & Industrial"}, echo=None)
+    job_id = runner.run_sync("discover", {"folder": "Genres/EBM & Industrial"}, echo=None)
     with session_scope() as s:
         job = s.get(Job, job_id)
         assert (job.status, job.summary["candidates"], job.summary["new"]) == ("done", 2, 2)
         assert len(service.list_candidates(s)) == 2
-    bad = runner.run_sync("discover", {"genre": "Nope"}, echo=None)
+    bad = runner.run_sync("discover", {"folder": "Genres/Nope"}, echo=None)
     with session_scope() as s:
         job = s.get(Job, bad)
-        assert job.status == "failed" and "No songs in genre folder" in job.message
+        assert job.status == "failed" and "No songs in folder" in job.message
 
 
-def test_genres_endpoint_and_missing_genre(client, env):
+def _seed_session(s, *artists):
+    for artist in artists:
+        s.add(File(path=f"/lib/Sessions/Party/{artist}.mp3", area="library", kind="session", folder="Party",
+                   rel_path=f"Sessions/Party/{artist}.mp3", artist=artist, title="Song"))
+
+
+def test_folders_endpoint_lists_genres_and_sessions(client, env):
     with session_scope() as s:
         _seed_library(s)
-    assert client.get("/api/candidates/genres").json() == ["EBM & Industrial"]
+        _seed_session(s, "Seed Band")
+    assert client.get("/api/candidates/folders").json() == ["Genres/EBM & Industrial", "Sessions/Party"]
+
+
+def test_a_song_found_by_a_genre_and_a_session_is_listed_in_both(env):
+    fetch = fake_deezer({"Seed Band": ["Newcomer"], "Guest": ["Newcomer"]}, {"Newcomer": ["Fresh"]})
+    with session_scope() as s:
+        _seed_library(s)
+        _seed_session(s, "Guest")
+        for folder in ("Genres/EBM & Industrial", "Sessions/Party"):
+            service.save(s, service.discover(s, folder, client=Deezer(fetch=fetch)))
+    with session_scope() as s:
+        [genre] = service.list_candidates(s, folder="Genres/EBM & Industrial")
+        [party] = service.list_candidates(s, folder="Sessions/Party")
+        assert genre["id"] == party["id"] and len(service.list_candidates(s)) == 1
+        assert (genre["because"], party["because"]) == (["Seed Band"], ["Guest"])
+        assert genre["score"] > party["score"]
+
+
+def test_a_session_uses_more_seed_artists_than_a_genre_folder(env):
+    with session_scope() as s:
+        _seed_session(s, *(f"Artist {n:02}" for n in range(50)))
+        result = service.discover(s, "Sessions/Party", client=Deezer(fetch=fake_deezer({}, {})))
+    assert len(result["seeds"]) == 40
 
 
 def test_deezer_answers_are_cached_for_a_day(env):

@@ -51,6 +51,13 @@ def _playlist_folders(session):
     return out
 
 
+def _found_genre(candidate):
+    """The genre folder Discover scored a candidate highest for, or None when only sessions found it."""
+    scores = {folder.removeprefix(f"{GENRES}/"): found["score"]
+              for folder, found in candidate.found_in.items() if folder.startswith(f"{GENRES}/")}
+    return max(scores, key=scores.get) if scores else None
+
+
 def suggestions(session, rows):
     """{path: {"suggested_genre": {"folder", "reason"} | None, "ask_deezer": bool}} for Inbox File rows.
     Deezer answers are only read from the store; `ask_deezer` marks a song with no suggestion whose artist
@@ -58,7 +65,7 @@ def suggestions(session, rows):
     folders = set(genre_folders())
     index = genres.artist_index((r.artist, r.folder) for r in session.scalars(select(File).where(
         File.area == "library", File.kind == "genre", File.present.is_(True))).all())
-    found_for = {c.key: c.genre for c in session.scalars(select(Candidate)).all()}
+    found_for = {c.key: _found_genre(c) for c in session.scalars(select(Candidate)).all()}
     wanted = defaultdict(list)
     for m in session.scalars(select(Match).where(Match.path.in_([r.path for r in rows]))).all():
         wanted[m.path].append(m.spotify_id)
