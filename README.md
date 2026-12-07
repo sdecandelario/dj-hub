@@ -20,6 +20,22 @@ It runs natively on macOS or Linux (no Docker): it needs direct access to the mu
 
 This is a personal tool, published so others can read, fork and adapt it. It is built for one DJ's workflow: **macOS or Linux** (not Windows), one user, MP3-oriented, with a fixed library layout. There is no support promise, and anything (including the database schema) may change without a migration path.
 
+## Screenshots
+
+Taken with a made-up demo library.
+
+**Downloads**: compare the versions of each song and keep the best one.
+
+![Downloads page with three versions of a song, their loudness and quality warnings](docs/screenshots/downloads.png)
+
+**Library**: genre and session folders, with the loudness of each song.
+
+![Library page with the folder tree and a table of songs](docs/screenshots/library.png)
+
+**Playlists**: what your Spotify playlists still need.
+
+![Playlists page listing the songs missing from the library](docs/screenshots/playlists.png)
+
 ## Setup
 
 You need [`uv`](https://docs.astral.sh/uv/) (it installs Python 3.12 or newer), the current Node LTS and `ffmpeg`. On macOS, [Homebrew](https://brew.sh) installs all three; on Linux, use the uv installer, your Node version manager and your package manager.
