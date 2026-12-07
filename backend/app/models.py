@@ -30,6 +30,7 @@ class File(Base):
     title: Mapped[str] = mapped_column(String, default="")
     genre_tag: Mapped[str] = mapped_column(String, default="")
     bpm: Mapped[str] = mapped_column(String, default="")
+    duration_seconds: Mapped[float | None] = mapped_column(Float, nullable=True)
     present: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
     first_seen: Mapped[dt.datetime] = mapped_column(default=now)
 

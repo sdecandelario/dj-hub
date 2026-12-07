@@ -7,7 +7,7 @@ import { HistoryChart } from '../../components/charts'
 import { startJob } from '../../components/jobsContext'
 import type { Player } from '../../components/usePlayer'
 import { ErrorNote, StatusBadge } from '../../components/ui'
-import { num, when } from '../../components/format'
+import { duration, num, when } from '../../components/format'
 import { GENRES, SESSIONS } from './paths'
 
 export function Detail({ id, tree, player, onClose }: { id: number; tree: Tree; player: Player; onClose: () => void }) {
@@ -44,6 +44,7 @@ export function Detail({ id, tree, player, onClose }: { id: number; tree: Tree; 
       <dl className="kv">
         <dt>File</dt><dd className="mono">{data.rel_path}</dd>
         <dt>Folder</dt><dd>{data.kind} · {data.folder}</dd>
+        <dt>Length</dt><dd>{duration(data.duration_seconds)}</dd>
         <dt>Genre tag</dt><dd>{data.genre_tag || '—'}</dd>
         <dt>BPM tag</dt><dd>{data.bpm || '—'}</dd>
       </dl>

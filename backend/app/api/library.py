@@ -22,7 +22,7 @@ router = APIRouter()
 def file_dict(row):
     return {"id": row.id, "path": row.path, "rel_path": row.rel_path, "area": row.area, "kind": row.kind,
             "folder": row.folder, "artist": row.artist, "title": row.title, "genre_tag": row.genre_tag,
-            "bpm": row.bpm, "size": row.size, "present": row.present, "name": Path(row.path).name,
+            "bpm": row.bpm, "duration_seconds": row.duration_seconds, "size": row.size, "present": row.present, "name": Path(row.path).name,
             "quick_fp": row.quick_fp}
 
 

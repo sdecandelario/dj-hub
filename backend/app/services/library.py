@@ -25,7 +25,8 @@ class BatchError(Exception):
 def _cache(session, area="library"):
     rows = session.scalars(select(File).where(File.area == area)).all()
     return {r.path: {"size": r.size, "mtime_ns": r.mtime_ns, "fp": r.quick_fp, "artist": r.artist,
-                     "title": r.title, "genre_tag": r.genre_tag, "bpm": r.bpm} for r in rows}
+                     "title": r.title, "genre_tag": r.genre_tag, "bpm": r.bpm,
+                     "duration_seconds": r.duration_seconds} for r in rows}
 
 
 def scan(session):
@@ -62,6 +63,7 @@ def sync_library(session, tracks=None):
         row.kind, row.folder, row.rel_path = t["kind"], t["folder"], t["path"]
         row.size, row.mtime_ns, row.quick_fp = t["size"], t["mtime_ns"], t["fp"]
         row.artist, row.title, row.genre_tag, row.bpm = t["artist"], t["title"], t["genre_tag"], t["bpm"]
+        row.duration_seconds = t["duration_seconds"]
         row.present = True
         seen.add(t["abs"])
     gone = 0

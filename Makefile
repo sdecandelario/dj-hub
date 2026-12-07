@@ -44,4 +44,4 @@ lint:
 
 # After changing backend/app/models.py: make migration m="what changed"
 migration:
-	cd backend && uv run alembic revision --autogenerate -m "$(m)" && rm -f .alembic-scratch.db
+	cd backend && rm -f .alembic-scratch.db && uv run alembic upgrade head && uv run alembic revision --autogenerate -m "$(m)" && rm -f .alembic-scratch.db

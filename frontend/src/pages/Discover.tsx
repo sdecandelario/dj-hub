@@ -3,6 +3,7 @@ import { Fragment, useMemo, useState } from 'react'
 import { api, type Candidate } from '../api'
 import { isActive, isRunning, startJob, useActiveJobs, useSoulseekJobs } from '../components/jobsContext'
 import { Combobox } from '../components/Combobox'
+import { ExportCsv, type CsvColumn } from '../components/ExportCsv'
 import { ListToolbar } from '../components/ListToolbar'
 import { useSelection } from '../components/useSelection'
 import { DownloadPanel, DownloadSelectedButton } from '../components/SoulseekDownloads'
@@ -23,6 +24,15 @@ const LABEL: Record<View, string> = {
 const VIEWS: View[] = ['new', 'wanted', 'downloading', 'in_library', 'dismissed']
 
 const queryOf = (c: Candidate) => `${c.artist} ${c.title}`
+
+const CSV_COLUMNS: CsvColumn<Candidate>[] = [
+  { label: 'Artist', value: c => c.artist },
+  { label: 'Title', value: c => c.title },
+  { label: 'Genre folder', value: c => c.genre },
+  { label: 'Score', value: c => c.score },
+  { label: 'Because', value: c => c.because.join('; ') },
+  { label: 'Already in playlists', value: c => c.in_playlists.map(p => p.playlist).join('; ') },
+]
 
 export default function Discover() {
   // The URL names the card (`?section=in-library`) and the genre folder (`?genre=ebm-industrial`).
@@ -102,12 +112,8 @@ export default function Discover() {
         </div>
       </div>
       <ListToolbar search={search} onSearch={setSearch} placeholder="Search artist or title" empty={!rows.length}
-        copyText={() => rows.map(c => `${c.artist} - ${c.title}`).join('\n')} csvName={`discover-${status}.csv`}
-        csvRows={() => [
-          ['Artist', 'Title', 'Genre folder', 'Score', 'Because', 'Already in playlists'],
-          ...rows.map(c => [c.artist, c.title, c.genre, c.score, c.because.join('; '),
-            c.in_playlists.map(p => p.playlist).join('; ')]),
-        ]}>
+        copyText={() => rows.map(c => `${c.artist} - ${c.title}`).join('\n')}
+        exportButton={<ExportCsv list="discover" filename={`discover-${status}.csv`} rows={rows} columns={CSV_COLUMNS} />}>
         <select aria-label="Filter by playlist" value={filter} onChange={e => setPlaylist(e.target.value)}>
           <option value="">All songs</option>
           <option value={ANY}>Already in a playlist</option>

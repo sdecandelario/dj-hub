@@ -37,17 +37,6 @@ export const JOB_LABELS: Record<string, string> = {
   suggest_genres: 'Genre suggestions',
 }
 
-/** Download a CSV built from rows (first row = header). */
-export function downloadCsv(filename: string, rows: (string | number)[][]) {
-  const text = rows.map(r => r.map(c => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\n')
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }))
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  a.click()
-  URL.revokeObjectURL(url)
-}
-
 /** Props that make a clickable table row work with the keyboard too (Enter or Space on the row itself). */
 export const clickableRow = (onActivate: () => void, selected?: boolean) => ({
   className: `clickable${selected ? ' selected' : ''}`,
