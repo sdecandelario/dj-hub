@@ -23,42 +23,48 @@ const LABEL: Record<View, string> = {
 }
 const VIEWS: View[] = ['new', 'wanted', 'downloading', 'in_library', 'dismissed']
 
+/** 'Genres/House' shows as 'House'; a session says it is one. */
+const folderName = (folder: string) => folder.replace(/^Genres\//, '').replace(/^Sessions\//, 'Session: ')
+
 const queryOf = (c: Candidate) => `${c.artist} ${c.title}`
 
 const CSV_COLUMNS: CsvColumn<Candidate>[] = [
   { label: 'Artist', value: c => c.artist },
   { label: 'Title', value: c => c.title },
-  { label: 'Genre folder', value: c => c.genre },
+  { label: 'Found in', value: c => Object.keys(c.found_in).join('; ') },
   { label: 'Score', value: c => c.score },
   { label: 'Because', value: c => c.because.join('; ') },
   { label: 'Already in playlists', value: c => c.in_playlists.map(p => p.playlist).join('; ') },
 ]
 
 export default function Discover() {
-  // The URL names the card (`?section=in-library`) and the genre folder (`?genre=ebm-industrial`).
+  // The URL names the card (`?section=in-library`) and the folder (`?folder=genres-ebm-industrial`).
   const [section, setSection] = useUrlParam('section', 'new')
   const status = VIEWS.find(v => slug(v) === section) ?? 'new'
-  const [genre, setGenre] = useUrlParam('genre')
+  const [folder, setFolder] = useUrlParam('folder')
   const [search, setSearch] = useState('')
   const [playlist, setPlaylist] = useState('')   // '' all, ANY / NONE, or a playlist name
   const jobs = useActiveJobs()
   const downloads = useSoulseekJobs()
   const picked = useSelection()
   const client = useQueryClient()
-  const genres = useQuery({ queryKey: ['candidates', 'genres'], queryFn: () => api.get<string[]>('/candidates/genres') })
+  const folders = useQuery({ queryKey: ['candidates', 'folders'], queryFn: () => api.get<string[]>('/candidates/folders') })
   const list = useQuery({ queryKey: ['candidates', 'list'], queryFn: () => api.get<Candidate[]>('/candidates') })
   const mark = useMutation({
     mutationFn: ({ ids, to }: { ids: number[]; to: Status }) => api.put('/candidates/status', { ids, status: to }),
     onSuccess: () => client.invalidateQueries({ queryKey: ['candidates'] }),
   })
-  const run = useMutation({ mutationFn: (g: string) => startJob('discover', { genre: g }) })
+  const run = useMutation({ mutationFn: (f: string) => startJob('discover', { folder: f }) })
   const download = useMutation({ mutationFn: (c: Candidate) => startJob('soulseek_download', { queries: [queryOf(c)] }) })
 
-  // An unknown genre shows the first one, which the URL leaves out.
-  const selected = genres.data?.find(g => slug(g) === genre) ?? genres.data?.[0] ?? ''
+  // An unknown folder shows the first one, which the URL leaves out.
+  const selected = folders.data?.find(f => slug(f) === folder) ?? folders.data?.[0] ?? ''
 
   const everything = useMemo(() => list.data ?? [], [list.data])
-  const all = useMemo(() => everything.filter(c => c.genre === selected), [everything, selected])
+  // The songs the folder found, with its own score and reasons.
+  const all = useMemo(() => everything.filter(c => selected in c.found_in)
+    .map(c => ({ ...c, ...c.found_in[selected] }))
+    .sort((a, b) => b.score - a.score), [everything, selected])
   const q = search.toLowerCase()
   const downloading = (c: Candidate) => isActive(downloads.get(queryOf(c)))
   const counts = {
@@ -86,13 +92,13 @@ export default function Discover() {
         <div>
           <h1>Discover</h1>
           <p className="muted">
-            New songs for a genre folder, found through Deezer from the artists you already have there. Songs you
+            New songs for a genre or session folder, found through Deezer from the artists you already have there. Songs you
             own are never listed. Nothing here changes your files. Data from{' '}
             <a href="https://www.deezer.com" target="_blank" rel="noreferrer">Deezer</a>.
           </p>
         </div>
       </div>
-      <ErrorNote error={list.error || genres.error || run.error} />
+      <ErrorNote error={list.error || folders.error || run.error} />
       <div className="page-head">
         <div className="cards" style={{ marginBottom: 0, gridTemplateColumns: 'repeat(5, 200px)' }}>
           {VIEWS.map(s => (
@@ -103,9 +109,10 @@ export default function Discover() {
           ))}
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-          <Combobox label="Genre folder" value={selected}
-            options={(genres.data ?? []).map(g => ({ value: g, hint: `${everything.filter(c => c.genre === g && c.status === 'new').length} new` }))}
-            onPick={g => setGenre(g === genres.data?.[0] ? '' : slug(g))} />
+          <Combobox label="Folder" value={selected}
+            options={(folders.data ?? []).map(f => ({ value: f, label: folderName(f),
+              hint: `${everything.filter(c => f in c.found_in && c.status === 'new').length} new` }))}
+            onPick={f => setFolder(f === folders.data?.[0] ? '' : slug(f))} />
         <button className="primary" disabled={!selected || running || run.isPending} onClick={() => run.mutate(selected)}>
           {running ? 'Searching…' : 'Find new songs'}
         </button>
@@ -196,7 +203,7 @@ export default function Discover() {
         </table>
         {!rows.length && list.data && (
           <Empty>
-            {all.length ? 'Nothing here.' : 'No suggestions yet for this genre folder. Press Find new songs.'}
+            {all.length ? 'Nothing here.' : 'No suggestions yet for this folder. Press Find new songs.'}
           </Empty>
         )}
       </div>

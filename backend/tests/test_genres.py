@@ -4,7 +4,9 @@ from app.core import genres as g
 from app.db import session_scope
 from app.integrations import deezer
 from app.jobs import runner
+from app.models import Candidate
 from app.services import library
+from app.services.genres import _found_genre
 
 from .conftest import fake_audio
 
@@ -87,3 +89,11 @@ def test_inbox_listing_suggests_from_the_artist_and_asks_deezer_only_on_request(
     hit = rows["Newcomer - Song.mp3"]["suggested_genre"]
     assert hit["folder"] == "EBM & Industrial" and hit["reason"].startswith("Similar artists in EBM & Industrial")
     assert rows["Newcomer - Song.mp3"]["ask_deezer"] is False
+
+
+def test_discover_genre_ignores_sessions():
+    only_session = Candidate(found_in={"Sessions/Party": {"score": 9.0}})
+    both = Candidate(found_in={"Sessions/Party": {"score": 9.0}, "Genres/Post-Punk": {"score": 1.0},
+                               "Genres/Dark Electro": {"score": 2.0}})
+    assert _found_genre(only_session) is None
+    assert _found_genre(both) == "Dark Electro"

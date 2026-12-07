@@ -284,12 +284,13 @@ export type PlaylistTrack = {
 
 export type Candidate = {
   id: number
-  genre: string
+  /** Per 'Genres/<name>' or 'Sessions/<name>' folder that found it. */
+  found_in: Record<string, { score: number; because: string[] }>
   artist: string
   title: string
   status: 'new' | 'wanted' | 'dismissed' | 'in_library'
   score: number
-  /** Artists in the genre folder that point to this one. */
+  /** Artists in the folder that point to this one. */
   because: string[]
   /** Tracks by this artist (under any spelling) already in the library. */
   you_own: number

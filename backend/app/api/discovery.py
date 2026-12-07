@@ -13,14 +13,14 @@ class StatusBody(BaseModel):
     status: str
 
 
-@router.get("/candidates/genres")
-def genres(session=Depends(get_session, scope="function")):
-    return discovery.genre_names(session)
+@router.get("/candidates/folders")
+def folders(session=Depends(get_session, scope="function")):
+    return discovery.folder_names(session)
 
 
 @router.get("/candidates")
-def candidates(status: str | None = None, genre: str | None = None, session=Depends(get_session, scope="function")):
-    return discovery.list_candidates(session, status=status, genre=genre)
+def candidates(status: str | None = None, folder: str | None = None, session=Depends(get_session, scope="function")):
+    return discovery.list_candidates(session, status=status, folder=folder)
 
 
 @router.put("/candidates/status")

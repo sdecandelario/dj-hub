@@ -31,8 +31,8 @@ def clean_params(type_, params):
     if type_ == "analyze":
         return analysis_params(params.get("paths"), params.get("path"), params.get("reuse", True))
     if type_ == "discover":
-        genre = params.get("genre")
-        return {"genre": genre} if isinstance(genre, str) and genre else {}
+        folder = params.get("folder")
+        return {"folder": folder} if isinstance(folder, str) and folder else {}
     if type_ == "soulseek_download":
         queries = params.get("queries")
         clean = [q.strip() for q in queries if isinstance(q, str) and q.strip()] if isinstance(queries, list) else []
