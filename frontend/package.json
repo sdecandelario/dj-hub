@@ -21,10 +21,10 @@
     "@types/node": "^26.6.10",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.0",
-    "knip": "^6.48.0",
-    "oxlint": "^1.95.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "knip": "^6.50.0",
+    "oxlint": "^1.96.0",
     "typescript": "~7.0.2",
-    "vite": "^8.3.8"
+    "vite": "^8.4.1"
   }
 }
