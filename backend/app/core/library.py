@@ -19,6 +19,8 @@ import unicodedata
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
+import mutagen
+
 from .audio import audio_hash, quick_fingerprint
 from .names import guess_from_filename, is_similar, match_key, normalize, song_folder_name, track_file_name
 from .tags import read_tags, write_tags
@@ -53,8 +55,17 @@ def classify(rel):
     return "unsorted", top
 
 
+def read_duration(path):
+    """Length in seconds from the file header, or None when it cannot be read."""
+    try:
+        info = getattr(mutagen.File(path), "info", None)
+    except mutagen.MutagenError:
+        return None
+    return getattr(info, "length", None) or None
+
+
 def describe_file(path):
-    """Tags with filename fallback for one file (artist, title, genre_tag, bpm)."""
+    """Tags with filename fallback, and the length, for one file."""
     path = Path(path)
     tags = read_tags(path) if path.suffix.lower() == ".mp3" else {}
     guess = guess_from_filename(path.stem)
@@ -62,6 +73,7 @@ def describe_file(path):
         "artist": tags.get("artist") or guess.get("artist", ""),
         "title": tags.get("title") or guess.get("title", ""),
         "genre_tag": tags.get("genre", ""), "bpm": tags.get("bpm", ""),
+        "duration_seconds": read_duration(path),
     }
 
 
@@ -81,8 +93,9 @@ def scan(root, cache=None):
             kind, folder = classify(rel)
             old = cache.get(str(path))
             if old and old.get("size") == stat.st_size and str(old.get("mtime_ns")) == str(stat.st_mtime_ns) \
-                    and old.get("fp"):
+                    and old.get("fp") and old.get("duration_seconds"):
                 info = {k: old.get(k) or "" for k in ("artist", "title", "genre_tag", "bpm")}
+                info["duration_seconds"] = old["duration_seconds"]
                 fp = old["fp"]
             else:
                 info = describe_file(path)

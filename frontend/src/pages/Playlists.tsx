@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { api, type PlaylistInfo, type PlaylistTrack } from '../api'
 import { AnalyzeButton } from '../components/AnalyzeButton'
 import { isActive, isRunning, startJob, useActiveJobs, useSoulseekJobs } from '../components/jobsContext'
+import { ExportCsv, type CsvColumn } from '../components/ExportCsv'
 import { ListToolbar } from '../components/ListToolbar'
 import { useSelection } from '../components/useSelection'
 import { DownloadPanel, DownloadSelectedButton } from '../components/SoulseekDownloads'
@@ -18,6 +19,16 @@ type Section = typeof SECTIONS[number]
 const STATUS_LABEL = { have: 'In library', maybe: 'Check', missing: 'Missing' }
 
 const queryOf = (t: PlaylistTrack) => `${t.artists[0] ?? ''} ${t.title}`
+
+const CSV_COLUMNS: CsvColumn<PlaylistTrack>[] = [
+  { label: 'Artist', value: t => t.artists.join(', ') },
+  { label: 'Title', value: t => t.title },
+  { label: 'Status', value: t => STATUS_LABEL[t.status] },
+  { label: 'Playlists', value: t => t.playlists.join('; ') },
+  { label: 'Projects', value: t => t.projects.join('; ') },
+  { label: 'Local match', value: t => t.match?.relative_path ?? '' },
+  { label: 'Spotify link', value: t => `https://open.spotify.com/track/${t.spotify_id}` },
+]
 
 export default function Playlists() {
   const [playlist, setPlaylist] = useUrlParam('playlist')
@@ -117,12 +128,8 @@ export default function Playlists() {
       </div>
       <ListToolbar search={search} onSearch={setSearch} placeholder="Search artist or title" empty={!rows.length}
         copyText={() => rows.map(t => `${t.artists.join(', ')} - ${t.title}`).join('\n')}
-        csvName={`playlist-${current?.name ?? 'all'}-${filter}.csv`}
-        csvRows={() => [
-          ['Artist', 'Title', 'Status', 'Playlists', 'Projects', 'Local match'],
-          ...rows.map(t => [t.artists.join(', '), t.title, STATUS_LABEL[t.status], t.playlists.join('; '),
-            t.projects.join('; '), t.match?.relative_path ?? '']),
-        ]}>
+        exportButton={<ExportCsv list="playlists" filename={`playlist-${current?.name ?? 'all'}-${filter}.csv`}
+          rows={rows} columns={CSV_COLUMNS} />}>
         <DownloadSelectedButton queries={ticked.map(queryOf)} onStarted={picked.clear} />
       </ListToolbar>
       <div className="panel flush list-table">

@@ -1,16 +1,14 @@
 import { useEffect, useRef, type ReactNode } from 'react'
-import { downloadCsv } from './format'
 
-/** Search box plus "Copy list" and "Export CSV" for a filtered list (Discover, Playlists). It stays at the top of the
+/** Search box plus "Copy list" and the CSV export for a filtered list (Discover, Playlists). It stays at the top of the
  *  window while the list scrolls; its height goes to `--toolbar-h` so a `.list-table` header sticks right below it. */
-export function ListToolbar({ search, onSearch, placeholder, empty, copyText, csvName, csvRows, children }: {
+export function ListToolbar({ search, onSearch, placeholder, empty, copyText, exportButton, children }: {
   search: string
   onSearch: (value: string) => void
   placeholder: string
   empty: boolean
   copyText: () => string
-  csvName: string
-  csvRows: () => (string | number)[][]
+  exportButton: ReactNode
   /** Extra filters, shown after the search box. */
   children?: ReactNode
 }) {
@@ -33,7 +31,7 @@ export function ListToolbar({ search, onSearch, placeholder, empty, copyText, cs
       {children}
       <span className="spacer" />
       <button onClick={() => navigator.clipboard.writeText(copyText())} disabled={empty}>Copy list</button>
-      <button onClick={() => downloadCsv(csvName, csvRows())} disabled={empty}>Export CSV</button>
+      {exportButton}
     </div>
   )
 }

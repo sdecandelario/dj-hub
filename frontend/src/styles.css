@@ -192,6 +192,9 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
 .dialog header { border-bottom: 1px solid var(--border); }
 .dialog footer { border-top: 1px solid var(--border); justify-content: flex-end; }
 .dialog .body { padding: 14px 18px; overflow: auto; }
+.dialog.narrow { width: min(380px, 100%); }
+.checklist { display: flex; flex-direction: column; gap: 6px; }
+.checklist label { display: flex; gap: 8px; align-items: center; }
 .callout { border-radius: 8px; padding: 8px 12px; margin: 0 0 10px; font-size: 13px; }
 .callout.warn { background: var(--warn-soft); color: var(--warn); }
 .callout.danger { background: var(--danger-soft); color: var(--danger); }

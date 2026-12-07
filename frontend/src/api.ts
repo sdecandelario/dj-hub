@@ -103,6 +103,7 @@ export type LibraryFile = {
   title: string
   genre_tag: string
   bpm: string
+  duration_seconds: number | null
   size: number
   present: boolean
   quick_fp: string | null

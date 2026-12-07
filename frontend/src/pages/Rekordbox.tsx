@@ -3,7 +3,8 @@ import { useState } from 'react'
 import { api, type Batch, type RekordboxReview, type RekordboxTrack, type Settings } from '../api'
 import { useBatch } from '../components/batchContext'
 import { attempt } from '../components/errorBus'
-import { downloadCsv, plural } from '../components/format'
+import { ExportCsv } from '../components/ExportCsv'
+import { plural } from '../components/format'
 import { Badge, Card, Empty, ErrorNote } from '../components/ui'
 
 type Filter = 'todo' | 'missing' | 'moved' | 'check' | 'ok' | 'all'
@@ -87,9 +88,12 @@ export default function Rekordbox() {
             <span className="spacer" />
             <button disabled={!relocatable.length} onClick={() => copy(list(), 'list')}
               title="Old path and new path, tab separated">{copied === 'list' ? 'Copied' : `Copy ${relocatable.length} old → new`}</button>
-            <button disabled={!shown.length} onClick={() => downloadCsv('rekordbox-missing.csv', [
-              ['Track', 'Status', 'Old path', 'New path'],
-              ...shown.map(t => [t.title, STATUS[t.status].label, t.old_path, t.status === 'ok' ? '' : target(t)])])}>Export CSV</button>
+            <ExportCsv list="rekordbox" filename="rekordbox-missing.csv" rows={shown} columns={[
+              { label: 'Track', value: t => t.title },
+              { label: 'Status', value: t => STATUS[t.status].label },
+              { label: 'Old path', value: t => t.old_path },
+              { label: 'New path', value: t => t.status === 'ok' ? '' : target(t) },
+            ]} />
           </div>
           <div className="panel flush table-wrap">
             <table>

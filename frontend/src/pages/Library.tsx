@@ -7,9 +7,10 @@ import { PlayerBar } from '../components/player'
 import { usePlayer } from '../components/usePlayer'
 import { isRunning, startJob, useActiveJobs } from '../components/jobsContext'
 import { AnalyzeButton } from '../components/AnalyzeButton'
+import { ExportCsv, type CsvColumn } from '../components/ExportCsv'
 import { PlayButton } from '../components/PlayButton'
 import { Badge, Empty, ErrorNote } from '../components/ui'
-import { clickableRow, num, plural } from '../components/format'
+import { clickableRow, duration, num, plural, slug } from '../components/format'
 import { Detail } from './library/Detail'
 import { FolderTree } from './library/FolderTree'
 import { MoveBar } from './library/MoveBar'
@@ -32,6 +33,17 @@ function InLibraryBadge({ copies }: { copies: NonNullable<LibraryFile['in_librar
     </Badge>
   )
 }
+
+const CSV_COLUMNS: CsvColumn<LibraryFile>[] = [
+  { label: 'Artist', value: f => f.artist ?? '' },
+  { label: 'Title', value: f => f.title || f.name },
+  { label: 'Length', value: f => f.duration_seconds ? duration(f.duration_seconds) : '' },
+  { label: 'Genre tag', value: f => f.genre_tag ?? '', optional: true },
+  { label: 'BPM', value: f => f.bpm ?? '', optional: true },
+  { label: 'LUFS', value: f => f.loudness?.integrated_lufs ?? '', optional: true },
+  { label: 'dBTP', value: f => f.loudness?.true_peak_dbtp ?? '', optional: true },
+  { label: 'File', value: f => f.rel_path, optional: true },
+]
 
 export default function Library() {
   const [params, setParams] = useSearchParams()
@@ -155,6 +167,9 @@ export default function Library() {
             <h2 style={{ margin: 0 }}>{title}</h2>
             <Badge>{plural(files.data?.length ?? 0, 'file')}</Badge>
             <span className="spacer" />
+            {/* Exports the files listed now: the chosen folder, narrowed by the search. */}
+            <ExportCsv className="small" list="library" filename={`library-${slug(title)}.csv`} rows={files.data ?? []}
+              columns={CSV_COLUMNS} />
             {(kind || !search) && (
               <button className="small" onClick={() => {
                 if (!kind && !window.confirm('Analyze the whole library? This can take a long time. Files measured before are reused.')) return
@@ -213,7 +228,7 @@ export default function Library() {
                       ref={el => { if (el) el.indeterminate = listedChecked > 0 && !allChecked }} />
                   </th>
                   <th></th><th>Artist</th><th>Title</th>{!kind && <th>Folder</th>}{kind === 'rejected' && <th>Song</th>}
-                  <th className="num">LUFS</th><th className="num">dBTP</th>{kind === 'inbox' && <><th>Genre</th><th>Sessions</th></>}
+                  <th className="num">Length</th><th className="num">LUFS</th><th className="num">dBTP</th>{kind === 'inbox' && <><th>Genre</th><th>Sessions</th></>}
                 </tr>
               </thead>
               <tbody>
@@ -249,6 +264,7 @@ export default function Library() {
                     </>)}
                     {!kind && <td><small>{f.kind === 'genre' || f.kind === 'session' ? f.folder : f.kind}</small></td>}
                     {kind === 'rejected' && <td><small>{f.folder}</small></td>}
+                    <td className="num">{duration(f.duration_seconds)}</td>
                     <td className="num">{num(f.loudness?.integrated_lufs)}</td>
                     <td className="num">{num(f.loudness?.true_peak_dbtp)}</td>
                     {kind === 'inbox' && (

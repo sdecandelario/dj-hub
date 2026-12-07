@@ -6,8 +6,9 @@ import pytest
 from app import cli
 from app.db import session_scope
 from app.models import File
+from app.services import library
 
-from .conftest import fake_audio
+from .conftest import fake_audio, real_audio
 
 
 def indexed(env, path):
@@ -179,3 +180,13 @@ def test_only_the_latest_review_is_kept(env):
         runner.run_sync("review_downloads", {}, echo=None)
     with session_scope() as s:
         assert s.query(Review).count() == 1
+
+
+def test_library_files_have_a_length(env, client):
+    real_audio(env.root / "00 Inbox" / "A - Song.mp3", seconds=3)
+    fake_audio(env.root / "00 Inbox" / "B - Broken.mp3")
+    with session_scope() as s:
+        library.sync_library(s)
+    lengths = {f["name"]: f["duration_seconds"] for f in client.get("/api/library/files").json()}
+    assert lengths["A - Song.mp3"] == pytest.approx(3, abs=0.2)
+    assert lengths["B - Broken.mp3"] is None
