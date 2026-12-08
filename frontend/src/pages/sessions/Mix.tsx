@@ -13,6 +13,8 @@ export function Mix({ tracks }: { tracks: SessionTrack[] }) {
     if (t.artist) artists.set(t.artist, (artists.get(t.artist) ?? 0) + 1)
   }
   const rows = [...genres].sort((a, b) => b[1].songs - a[1].songs)
+  const seconds = rows.reduce((sum, [, g]) => sum + g.seconds, 0)
+  const percent = (part: number, whole: number) => <span className="muted"> · {whole ? Math.round((100 * part) / whole) : 0}%</span>
   const repeated = [...artists].filter(([, n]) => n > 1).sort((a, b) => b[1] - a[1]).slice(0, REPEATED)
   return (
     <div className="grid-2">
@@ -24,8 +26,8 @@ export function Mix({ tracks }: { tracks: SessionTrack[] }) {
               <tr key={genre}>
                 <td>{genre || <span className="muted">No genre</span>}</td>
                 <td><div className="progress"><div style={{ width: `${(100 * g.songs) / tracks.length}%` }} /></div></td>
-                <td className="num">{g.songs}</td>
-                <td className="num">{hours(g.seconds)}</td>
+                <td className="num">{g.songs}{percent(g.songs, tracks.length)}</td>
+                <td className="num">{hours(g.seconds)}{percent(g.seconds, seconds)}</td>
               </tr>
             ))}
           </tbody>

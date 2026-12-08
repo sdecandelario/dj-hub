@@ -74,6 +74,49 @@ export function LoudnessHistogram({ points, reference }: { points: Point[]; refe
   )
 }
 
+export type Slice = { label: string; value: number; color: string; detail: string }
+
+/** Shares of a whole, with a legend that names every slice and gives its numbers. */
+export function PieChart({ slices, name }: { slices: Slice[]; name: string }) {
+  const total = slices.reduce((sum, s) => sum + s.value, 0)
+  const shown = slices.filter(s => s.value > 0)
+  // Percent of the circle where each slice starts.
+  const starts = shown.map((_, i) => (100 * shown.slice(0, i).reduce((sum, s) => sum + s.value, 0)) / total)
+  const percent = (value: number) => `${Math.round((100 * value) / total)}%`
+  // The point of the rim at a percentage of the circle, clockwise from the top.
+  const edge = (at: number) => `${50 + 50 * Math.sin((at * Math.PI) / 50)} ${50 - 50 * Math.cos((at * Math.PI) / 50)}`
+  return (
+    <div className="pie">
+      <svg viewBox="0 0 100 100" role="img" aria-label={name}>
+        {shown.map((s, i) => {
+          const title = <title>{`${s.label}: ${percent(s.value)} · ${s.detail}`}</title>
+          // An arc cannot go all the way round, so a lone slice is a circle.
+          if (shown.length === 1) return <circle key={s.label} cx={50} cy={50} r={50} fill={s.color}>{title}</circle>
+          const end = starts[i + 1] ?? 100
+          return (
+            <path key={s.label} fill={s.color}
+              d={`M50 50L${edge(starts[i])}A50 50 0 ${end - starts[i] > 50 ? 1 : 0} 1 ${edge(end)}Z`}>{title}</path>
+          )
+        })}
+        {shown.length > 1 && starts.map(start => (
+          <line key={start} x1={50} y1={50} x2={50} y2={0} transform={`rotate(${start * 3.6} 50 50)`} />
+        ))}
+      </svg>
+      <table>
+        <tbody>
+          {shown.map(s => (
+            <tr key={s.label}>
+              <td><i style={{ background: s.color }} />{s.label}</td>
+              <td className="num">{percent(s.value)}</td>
+              <td className="num muted">{s.detail}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
 /** Integrated loudness of one file over time. */
 export function HistoryChart({ rows }: { rows: Measurement[] }) {
   const ok = rows.filter(r => typeof r.integrated_lufs === 'number')

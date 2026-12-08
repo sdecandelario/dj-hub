@@ -12,8 +12,10 @@ import { usePlayer, type Player } from '../components/usePlayer'
 import { useUrlParam } from '../components/useUrlParam'
 import { SESSIONS } from './library/paths'
 import { AddSongs } from './sessions/AddSongs'
+import { Graphs } from './sessions/Graphs'
 import { Mix } from './sessions/Mix'
 import { usePending, type Pending } from './sessions/usePending'
+import { useSort } from './sessions/useSort'
 
 const CSV_COLUMNS: CsvColumn<SessionTrack>[] = [
   { label: 'Artist', value: t => t.artist },
@@ -22,6 +24,8 @@ const CSV_COLUMNS: CsvColumn<SessionTrack>[] = [
   { label: 'Length', value: t => t.duration_seconds ? duration(t.duration_seconds) : '' },
   { label: 'File', value: t => t.rel_path, optional: true },
 ]
+
+const ALL_GENRES = '*'   // '' is the songs with no genre
 
 const total = (tracks: SessionTrack[]) => tracks.reduce((sum, t) => sum + (t.duration_seconds ?? 0), 0)
 
@@ -87,6 +91,8 @@ function Session({ name, pending, setPending, player }: {
   })
   const [target, setTarget] = useState<string | null>(null)
   const [search, setSearch] = useState('')
+  const [genre, setGenre] = useState(ALL_GENRES)
+  const { headers, sorted } = useSort()
 
   // Drop marks the folder no longer needs (applied, or changed elsewhere), so an undo does not bring them back.
   useEffect(() => {
@@ -121,9 +127,12 @@ function Session({ name, pending, setPending, player }: {
     ...pending.remove.map(source => ({ source, action: 'remove' })),
     ...pending.add.map(t => ({ source: t.rel_path, to: `${SESSIONS}/${name}`, action: 'copy' })),
   ] })
-  const rows = [...pending.add.map(t => ({ ...t, adding: true })), ...data.tracks.map(t => ({ ...t, adding: false }))]
-    .sort((a, b) => `${a.artist} ${a.title}`.localeCompare(`${b.artist} ${b.title}`))
-  const shown = rows.filter(t => matches(`${t.artist} ${t.title || t.name}`, search))
+  const rows = sorted([...pending.add.map(t => ({ ...t, adding: true })), ...data.tracks.map(t => ({ ...t, adding: false }))])
+  const genres = [...new Set(rows.map(t => t.genre))].sort((a, b) => a.localeCompare(b))
+  // Cancelling the only added song of a genre takes the genre off the list.
+  const selected = genres.includes(genre) ? genre : ALL_GENRES
+  const shown = rows.filter(t => (selected === ALL_GENRES || t.genre === selected)
+    && matches(`${t.artist} ${t.title || t.name}`, search))
 
   return (
     <>
@@ -143,12 +152,14 @@ function Session({ name, pending, setPending, player }: {
       {after.length > 0 && <Mix tracks={after} />}
 
       <div className="tabs">
-        {[['songs', 'Songs'], ['add', 'Add songs'], ['history', 'History']].map(([key, label]) => (
+        {[['songs', 'Songs'], ['add', 'Add songs'], ['graphs', 'Graphs'], ['history', 'History']].map(([key, label]) => (
           <button key={key} className={tab === key ? 'active' : ''} onClick={() => setTab(key)}>{label}</button>
         ))}
       </div>
 
       {tab === 'add' && <AddSongs name={name} added={pending.add} player={player} onToggle={toggleAdd} />}
+
+      {tab === 'graphs' && <Graphs tracks={after} player={player} />}
 
       {tab === 'songs' && (
         <>
@@ -158,13 +169,19 @@ function Session({ name, pending, setPending, player }: {
                 value={search} onChange={e => setSearch(e.target.value)} />
               {search && <button className="clear" aria-label="Clear search" title="Clear" onClick={() => setSearch('')}>×</button>}
             </span>
-            {search && <span className="muted">{shown.length} of {plural(rows.length, 'song')}</span>}
+            <label className="row">Genre
+              <select value={selected} onChange={e => setGenre(e.target.value)}>
+                <option value={ALL_GENRES}>All genres</option>
+                {genres.map(g => <option key={g} value={g}>{g || 'No genre'}</option>)}
+              </select>
+            </label>
+            {shown.length < rows.length && <span className="muted">{shown.length} of {plural(rows.length, 'song')}</span>}
             <span className="spacer" />
             <ExportCsv className="small" list="session" filename={`session-${slug(name)}.csv`} rows={data.tracks} columns={CSV_COLUMNS} />
           </div>
           <div className="panel flush table-wrap">
             <table>
-              <thead><tr><th></th><th>Artist</th><th>Title</th><th>Genre</th><th className="num">Length</th><th></th></tr></thead>
+              <thead><tr><th></th>{headers}<th></th></tr></thead>
               <tbody>
                 {shown.map(t => (
                   <tr key={`${t.adding}|${t.id}`} className={removing.has(t.rel_path) && !t.adding ? 'muted' : undefined}>

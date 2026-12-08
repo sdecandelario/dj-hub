@@ -4,7 +4,8 @@ import type { Player, Track } from './usePlayer'
 export function PlayButton({ player, track }: { player: Player; track: Track }) {
   const playing = player.isPlaying(track.file)
   return (
-    <button className={`small${playing ? ' on' : ''}`} aria-label={`${playing ? 'Pause' : 'Play'} ${track.title}`}
+    // `data-current` marks the song in the player, so its row stands out (styles.css).
+    <button data-current={player.track?.file === track.file || undefined} className={`small${playing ? ' on' : ''}`} aria-label={`${playing ? 'Pause' : 'Play'} ${track.title}`}
       onClick={() => player.play(track)}>
       {playing ? '❚❚' : '▶'}
     </button>
