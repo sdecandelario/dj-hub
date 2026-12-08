@@ -70,7 +70,7 @@ export function BatchProvider({ children }: { children: ReactNode }) {
       if (dropped.length) await api.post(`/batches/${batch.id}/drop`, { paths: dropped })
       setResult(await api.post<ApplyResult>(`/batches/${batch.id}/apply`))
       setApplied(n => n + 1)
-      for (const key of ['files', 'tree', 'summary', 'downloads', 'batches', 'file', 'playlists', 'tracks']) {
+      for (const key of ['files', 'tree', 'summary', 'downloads', 'batches', 'file', 'playlists', 'tracks', 'sessions']) {
         client.invalidateQueries({ queryKey: [key] })
       }
     } catch (e) {

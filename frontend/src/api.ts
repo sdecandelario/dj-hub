@@ -159,6 +159,30 @@ export type Tree = {
   sessions: string[]
 }
 
+export type SessionSummary = { name: string; songs: number; seconds: number; target_minutes: number | null }
+
+export type SessionTrack = {
+  id: number
+  rel_path: string
+  name: string
+  artist: string
+  title: string
+  duration_seconds: number | null
+  /** The same for every copy of a song. */
+  song: string
+  genre: string
+}
+
+export type SessionDetail = {
+  name: string
+  target_minutes: number | null
+  tracks: SessionTrack[]
+  /** Applied batches that added or removed songs, newest first. */
+  history: { batch_id: number; at: string; added: string[]; removed: string[]; seconds_delta: number; total_seconds: number }[]
+}
+
+export type SessionCandidate = SessionTrack & { in_session: boolean }
+
 type Run = {
   id: number
   label: string

@@ -12,6 +12,12 @@ export const duration = (seconds: number | null | undefined) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
 
+/** A total length: "8h 57m", "34m". */
+export const hours = (seconds: number) => {
+  const m = Math.round(seconds / 60)
+  return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`
+}
+
 export const when = (iso: string | null | undefined) => {
   if (!iso) return '—'
   const d = new Date(iso)

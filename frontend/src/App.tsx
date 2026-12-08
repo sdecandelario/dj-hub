@@ -12,6 +12,7 @@ import Home from './pages/Home'
 import Library from './pages/Library'
 import Playlists from './pages/Playlists'
 import Rekordbox from './pages/Rekordbox'
+import Sessions from './pages/Sessions'
 import SettingsPage from './pages/Settings'
 import Songs from './pages/Songs'
 
@@ -23,6 +24,7 @@ function Nav() {
     ['/discover', 'Discover', undefined],
     ['/downloads', 'Downloads', data?.review_pending],
     ['/library', 'Library', data?.inbox],
+    ['/sessions', 'Sessions', undefined],
     ['/songs', 'Songs', undefined],
     ['/analysis', 'Analysis', undefined],
     ['/rekordbox', 'Rekordbox', undefined],
@@ -57,6 +59,7 @@ export default function App() {
               <Route path="/discover" element={<Discover />} />
               <Route path="/downloads" element={<Downloads />} />
               <Route path="/library" element={<Library />} />
+              <Route path="/sessions" element={<Sessions />} />
               <Route path="/songs" element={<Songs />} />
               <Route path="/analysis" element={<Analysis />} />
               <Route path="/rekordbox" element={<Rekordbox />} />
