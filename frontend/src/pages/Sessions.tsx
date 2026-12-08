@@ -6,7 +6,7 @@ import { ExportCsv, type CsvColumn } from '../components/ExportCsv'
 import { PlayButton } from '../components/PlayButton'
 import { PlayerBar } from '../components/player'
 import { Badge, Card, Empty, ErrorNote, Spinner } from '../components/ui'
-import { duration, hours, plural, slug, when } from '../components/format'
+import { duration, hours, matches, plural, slug, when } from '../components/format'
 import { attempt } from '../components/errorBus'
 import { usePlayer, type Player } from '../components/usePlayer'
 import { useUrlParam } from '../components/useUrlParam'
@@ -86,6 +86,7 @@ function Session({ name, pending, setPending, player }: {
     queryKey: ['sessions', name], queryFn: () => api.get<SessionDetail>(`/sessions/${encodeURIComponent(name)}`),
   })
   const [target, setTarget] = useState<string | null>(null)
+  const [search, setSearch] = useState('')
 
   // Drop marks the folder no longer needs (applied, or changed elsewhere), so an undo does not bring them back.
   useEffect(() => {
@@ -122,6 +123,7 @@ function Session({ name, pending, setPending, player }: {
   ] })
   const rows = [...pending.add.map(t => ({ ...t, adding: true })), ...data.tracks.map(t => ({ ...t, adding: false }))]
     .sort((a, b) => `${a.artist} ${a.title}`.localeCompare(`${b.artist} ${b.title}`))
+  const shown = rows.filter(t => matches(`${t.artist} ${t.title || t.name}`, search))
 
   return (
     <>
@@ -151,6 +153,12 @@ function Session({ name, pending, setPending, player }: {
       {tab === 'songs' && (
         <>
           <div className="row" style={{ marginBottom: 10 }}>
+            <span className="search-wrap">
+              <input className="search" placeholder="Search artist or title" aria-label="Search artist or title"
+                value={search} onChange={e => setSearch(e.target.value)} />
+              {search && <button className="clear" aria-label="Clear search" title="Clear" onClick={() => setSearch('')}>×</button>}
+            </span>
+            {search && <span className="muted">{shown.length} of {plural(rows.length, 'song')}</span>}
             <span className="spacer" />
             <ExportCsv className="small" list="session" filename={`session-${slug(name)}.csv`} rows={data.tracks} columns={CSV_COLUMNS} />
           </div>
@@ -158,7 +166,7 @@ function Session({ name, pending, setPending, player }: {
             <table>
               <thead><tr><th></th><th>Artist</th><th>Title</th><th>Genre</th><th className="num">Length</th><th></th></tr></thead>
               <tbody>
-                {rows.map(t => (
+                {shown.map(t => (
                   <tr key={`${t.adding}|${t.id}`} className={removing.has(t.rel_path) && !t.adding ? 'muted' : undefined}>
                     <td><PlayButton player={player} track={{ song: String(t.id), file: t.id, title: t.title || t.name, name: t.rel_path }} /></td>
                     <td>{t.artist || <span className="muted">—</span>}</td>
@@ -179,6 +187,7 @@ function Session({ name, pending, setPending, player }: {
               </tbody>
             </table>
             {!rows.length && <Empty>No songs yet. Use <b>Add songs</b>.</Empty>}
+            {rows.length > 0 && !shown.length && <Empty>No songs match.</Empty>}
           </div>
         </>
       )}
