@@ -6,6 +6,7 @@ import { Badge, Empty, ErrorNote, Spinner } from '../../components/ui'
 import { duration, plural } from '../../components/format'
 import type { Player } from '../../components/usePlayer'
 import { GENRES, SESSIONS } from '../library/paths'
+import { useSort } from './useSort'
 
 /** Songs from the genre folders or another session, to mark for this one. */
 export function AddSongs({ name, added, player, onToggle }: {
@@ -13,6 +14,7 @@ export function AddSongs({ name, added, player, onToggle }: {
 }) {
   const [source, setSource] = useState('')
   const [search, setSearch] = useState('')
+  const { headers, sorted } = useSort()
   const tree = useQuery({ queryKey: ['tree'], queryFn: () => api.get<Tree>('/library/tree') })
   const found = useQuery({
     queryKey: ['sessions', name, 'candidates', source, search],
@@ -38,9 +40,9 @@ export function AddSongs({ name, added, player, onToggle }: {
       <ErrorNote error={found.error} />
       <div className="panel flush table-wrap" style={{ maxHeight: '60vh' }}>
         <table>
-          <thead><tr><th></th><th>Artist</th><th>Title</th><th>Genre</th><th className="num">Length</th><th></th></tr></thead>
+          <thead><tr><th></th>{headers}<th></th></tr></thead>
           <tbody>
-            {found.data?.map(t => (
+            {sorted(found.data ?? []).map(t => (
               <tr key={t.id}>
                 <td><PlayButton player={player} track={{ song: String(t.id), file: t.id, title: t.title || t.name, name: t.rel_path }} /></td>
                 <td>{t.artist || <span className="muted">—</span>}</td>
