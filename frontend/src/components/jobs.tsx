@@ -12,7 +12,7 @@ const REFRESH: Record<string, string[]> = {
   analyze: ['analysis', 'files', 'file', 'summary'],
   review_downloads: ['downloads', 'pending', 'summary', 'playlists', 'tracks', 'files'],
   spotify_refresh: ['playlists', 'tracks', 'summary', 'downloads'],
-  library_scan: ['files', 'tree', 'summary', 'playlists', 'tracks', 'file'],
+  library_scan: ['files', 'tree', 'summary', 'playlists', 'tracks', 'file', 'sessions'],
   match_playlists: ['playlists', 'tracks', 'summary', 'downloads', 'file'],
   discover: ['candidates'],
   soulseek_download: ['downloads', 'pending'],

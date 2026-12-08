@@ -738,3 +738,26 @@ def test_a_replacement_whose_name_differs_only_in_case_can_be_copied_to_a_sessio
     assert library.apply(session_scope, batch)["status"] == "applied"
     for folder in ("Genres/EBM & Industrial", "Sessions/Party"):
         assert [p.name for p in (env.root / folder).iterdir()] == ["DAF - KEBAB.mp3"]
+
+
+def test_swap_session_songs_in_one_batch_and_undo(env):
+    fake_audio(env.root / "Genres" / "EBM & Industrial" / "DAF - Kebab.mp3")
+    fake_audio(env.root / "Genres" / "EBM & Industrial" / "Front 242 - Headhunter.mp3", b"other")
+    old = fake_audio(env.root / "Sessions" / "Party" / "DAF - Kebab.mp3")
+    new = env.root / "Sessions" / "Party" / "Front 242 - Headhunter.mp3"
+    batch = preview("apply", {"items": [
+        {"source": "Sessions/Party/DAF - Kebab.mp3", "action": "remove"},
+        {"source": "Genres/EBM & Industrial/Front 242 - Headhunter.mp3", "to": "Sessions/Party", "action": "copy"}]})
+    assert library.apply(session_scope, batch)["status"] == "applied"
+    assert new.exists() and not old.exists() and list(env.trash.rglob("DAF - Kebab.mp3"))
+    library.apply(session_scope, preview("undo", {"batch_id": batch}))
+    assert old.exists() and not new.exists()
+
+
+def test_session_removal_never_takes_a_genre_file_or_a_last_copy(env):
+    fake_audio(env.root / "Genres" / "EBM & Industrial" / "DAF - Kebab.mp3")
+    fake_audio(env.root / "Sessions" / "Party" / "Lost - Only Here.mp3", b"only")
+    p = plan("apply", {"items": [{"source": "Genres/EBM & Industrial/DAF - Kebab.mp3", "action": "remove"},
+                                 {"source": "Sessions/Party/Lost - Only Here.mp3", "action": "remove"}]})
+    assert not p.runnable()
+    assert "only a session copy" in p.problems[0] and "only copy" in p.problems[1]

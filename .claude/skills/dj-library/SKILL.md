@@ -50,7 +50,7 @@ Choose by artist and track, using your music knowledge, the `genre_tag` (often g
 | `status` | Count per folder, songs with no genre, songs in two genres |
 | `scan [FOLDER]` | JSON of songs to sort: by default every song with no genre; with FOLDER (e.g. `"00 Inbox"`), the songs in that folder; each with a `suggested_genre` |
 | `find WORDS...` | Every copy of songs matching artist/title/filename words |
-| `apply PLAN.json [--apply]` | Run a plan of copies and moves |
+| `apply PLAN.json [--apply]` | Run a plan of copies, moves and session removals |
 | `remove PATH... [--apply]` | Send copies to the Trash (files or folders, relative to the library) |
 | `retag PLAN.json [--apply]` | Correct artist/title tags: `[{"source": "Genres/X/a.mp3", "artist": "...", "title": "..."}]`, a missing key keeps that tag; every copy of the song is edited and renamed to `Artist - Title.mp3` |
 | `rename-files [PATH...] [--apply]` | Rename songs to `Artist - Title.mp3` from their tags, every copy alike (files or folders; default: all of Genres and Sessions). A song whose name is taken by another file is skipped and listed |
@@ -73,6 +73,8 @@ Plan file format (write it to the session scratchpad, not the library):
   {"source": "00 Inbox/Boy Harsher - Pain.mp3", "to": "Sessions/New Year Party 2026", "action": "copy"}
 ]
 ```
+
+To swap songs in a session in one batch (one undo), add `{"source": "Sessions/<name>/<file>", "action": "remove"}` items, listed before the copies. They send that session copy to the Trash; a song's only copy is refused.
 
 `source` is always the song's path when the plan starts; the script follows a move made earlier in the same plan.
 
@@ -106,7 +108,7 @@ Typical tasks:
   5. Final check: when the user is happy, `remove "00 Rejected"` (or one song folder) sends the rejected versions to the Trash.
 - **Sort the inbox:** `scan "00 Inbox"`, propose a genre per song (table: artist, title, proposed genre, unsure marker), let the user adjust, write the plan, dry run, apply.
 - **Add to a session:** `find` the songs, then a plan that copies each song from its genre folder into the session folder. If a song has no genre yet, sort it first.
-- **Remove from a session:** `remove "Sessions/<session>/<file>"`.
+- **Remove from a session:** `remove "Sessions/<session>/<file>"`, or `remove` items in a plan when songs are added too. The user can also do both on the app's Sessions page.
 - **Where is a song:** `find`.
 - **Fix file names:** `rename-files` as a dry run; check the new names for bad tags (junk text, wrong spelling, artist repeated in the title), fix those first with `retag` (Spotify spelling), then dry-run `rename-files` again and apply after approval.
 - **Library check:** `status` and `dupes`. Duplicates are only reported; ask the user which copy to keep, then use `remove`.

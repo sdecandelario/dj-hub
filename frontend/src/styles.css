@@ -147,6 +147,10 @@ th.check, td.check { width: 28px; padding-right: 0; }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .empty { padding: 28px; text-align: center; color: var(--muted); }
 
+.spinner { display: inline-block; width: 18px; height: 18px; margin-right: 8px; vertical-align: -4px; border-radius: 50%;
+  border: 2px solid var(--border); border-top-color: var(--accent); animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
 /* Badges */
 .badge { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 600;
   background: var(--panel-2); color: var(--muted); white-space: nowrap; }

@@ -29,6 +29,10 @@ export function Empty({ children }: { children: ReactNode }) {
   return <div className="empty">{children}</div>
 }
 
+export function Spinner({ label }: { label: string }) {
+  return <div className="empty" role="status"><span className="spinner" aria-hidden="true" />{label}</div>
+}
+
 export function ErrorNote({ error }: { error: unknown }) {
   if (!error) return null
   return <div className="callout danger">{error instanceof Error ? error.message : String(error)}</div>

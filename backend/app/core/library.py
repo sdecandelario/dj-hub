@@ -264,13 +264,14 @@ def _same_file(a, b):
 
 
 def plan_apply(root, tracks, items, trash=None):
-    """Copies and moves inside the library.
+    """Copies and moves inside the library, and removals of session copies.
 
     items: [{"source": rel path, "to": "Genres/X" | "00 Inbox" | "Sessions/<name>", "action": "copy"|"move",
              optional "artist" and "title": rename an Inbox file while moving it,
              optional "discard": true (Inbox move only): the file goes to 00 Rejected/<Artist - Title>,
              optional "replace": true (Inbox move only): the song's genre copies go to the Trash and the new
              file takes their place in that genre folder}]
+    or {"source": "Sessions/<name>/<file>", "action": "remove"}: send that session copy to the Trash.
     `source` is the song's path when the plan starts; later steps follow earlier moves.
     """
     return _ApplyPlanner(root, tracks, trash).run(items)
@@ -425,7 +426,26 @@ class _ApplyPlanner:
                 f"({', '.join(twins)}); this will be a second copy, nothing is replaced. "
                 "To replace the old file instead, cancel and tick Replace on this song")
 
+    def _remove(self, source):
+        """A session copy goes to the Trash. Never a song's last copy: deleting a song is the Delete button."""
+        track = self.info.get(source)
+        if track is None or source in self.gone:
+            raise ValueError(f"not a library audio file: {source}")
+        if track["kind"] != "session" or self.trash is None:
+            raise ValueError(f"{source}: only a session copy can be removed here")
+        key = match_key(track["artist"], track["title"])
+        others = (t for t in self.tracks
+                  if t["path"] != source and t["path"] not in self.gone and t["kind"] != "rejected")
+        if not any(t["fp"] == track["fp"] or (key[1] and match_key(t["artist"], t["title"]) == key) for t in others):
+            raise ValueError(f"{source}: this is the song's only copy; sort it into a genre first")
+        note = "Rekordbox: a removed session copy that was already imported will show as missing"
+        if note not in self.plan.notes:
+            self.plan.notes.append(note)
+        self._trash_old(source)
+
     def _add(self, item):
+        if item.get("action") == "remove":
+            return self._remove(item.get("source", ""))
         item = self._discard_target(item)
         source, to, action, to_kind, to_name = self._parse(item)
         if action == "move" and source in self.located:

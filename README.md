@@ -9,12 +9,13 @@ One local app for the DJ library (by default `~/Documents/DJ Tracks`, set `DJ_TR
   - Browse them, play a song, and see its copies, playlists and loudness history. Set its genre, add it to a session or send it to the Trash.
   - Sort the whole Inbox in one go. A song's genre comes pre-filled when the library is sure: the folder of the artist's other songs, the folder Discover found it for, where most of the Spotify playlist that wants it lives, or, after "Suggest with Deezer", where its similar artists are. Check it, change it, then Sort. An Inbox song already in the library is flagged: replace the old genre copy, or discard the new file to `00 Rejected`.
   - Fix missing tags, rename Inbox files (artist and title), and rename selected songs to `Artist - Title` from their tags.
+- **Sessions**: build a session folder over several rounds. See its length against a target, its genre mix, its most repeated artists and how it changed. Mark songs to add (from any genre or another session) or remove, watch the totals move, then apply them all as one previewed, undoable batch.
 - **Songs**: every song in Genres and Sessions in one table, with the folders that hold it.
 - **Analysis**: loudness runs (LUFS, true peak, LRA), compared with a reference run. Start a run from the Library (selected songs, a folder or the whole library); the Analysis page shows the runs and results. Every run is kept.
 - **Rekordbox**: the tracks Rekordbox's export logs say are missing, and where each file is now (moved by a batch, replaced, or found by name). Read only.
 - **History**: every job and every file change. Applied changes can be undone.
 
-Playlists, Discover, Library and Rekordbox can export their lists as CSV.
+Playlists, Discover, Library, Sessions and Rekordbox can export their lists as CSV.
 
 It runs natively on macOS or Linux (no Docker): it needs direct access to the music folders, the Trash and the file manager.
 

@@ -14,7 +14,7 @@ from ..core import library as lib
 from ..db import session_scope
 from ..jobs import runner
 from ..models import Batch, File, Playlist
-from ..services import analysis, genres, library, playlists, settings
+from ..services import analysis, genres, library, playlists, sessions, settings
 from . import get_session
 
 router = APIRouter()
@@ -33,10 +33,8 @@ def tree(session=Depends(get_session, scope="function")):
     rows = session.execute(select(File.kind, File.folder, func.count()).where(
         File.area == "library", File.present.is_(True)).group_by(File.kind, File.folder)).all()
     folders = [{"kind": k, "folder": f, "count": n} for k, f, n in rows]
-    root = get_config().root
-    sessions = sorted(p.name for p in (root / lib.SESSIONS).iterdir() if p.is_dir()
-                      and not p.name.startswith(".")) if (root / lib.SESSIONS).is_dir() else []
-    return {"root": str(root), "folders": folders, "genres": genres.genre_folders(), "sessions": sessions}
+    return {"root": str(get_config().root), "folders": folders, "genres": genres.genre_folders(),
+            "sessions": sessions.names()}
 
 
 @router.get("/library/songs")
@@ -48,8 +46,7 @@ def songs(session=Depends(get_session, scope="function")):
                            .order_by(File.rel_path)).all()
     grouped = {}
     for r in rows:
-        key = ("name", lib.match_key(r.artist, r.title)) if r.title else ("audio", r.quick_fp or r.path)
-        grouped.setdefault(key, []).append(r)
+        grouped.setdefault(sessions.song_key(r), []).append(r)
     out = [{"artist": g[0].artist or "", "title": g[0].title or Path(g[0].path).stem,
             "genres": sorted({r.folder for r in g if r.kind == "genre"}),
             "sessions": sorted({r.folder for r in g if r.kind == "session"})} for g in grouped.values()]
