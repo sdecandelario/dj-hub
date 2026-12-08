@@ -26,9 +26,18 @@ export const when = (iso: string | null | undefined) => {
 
 export const plural = (n: number, word: string, many = word + 's') => `${n} ${n === 1 ? word : many}`
 
+/** Lower case without accents, so "beyonce" finds "Beyoncé". */
+const fold = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+
+/** Whether every word of a search is somewhere in the text. */
+export const matches = (text: string, search: string) => {
+  const haystack = fold(text)
+  return fold(search).split(/\s+/).every(word => haystack.includes(word))
+}
+
 /** A URL-friendly name: "EBM & Industrial" → "ebm-industrial". */
 export const slug = (text: string) =>
-  text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+  fold(text).replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 
 export const basename = (path: string) => path.split('/').pop() || path
 
