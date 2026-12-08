@@ -217,6 +217,9 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
 .song.decided { opacity: .75; }
 .song.decided:hover { opacity: 1; }
 .song table td { font-size: 13px; }
+/* Below this width the card scrolls sideways instead of squeezing the file name. */
+.song table.versions { min-width: 920px; }
+.song td.file { overflow-wrap: anywhere; }
 .song tr.kept td { background: var(--ok-soft); }
 .song tr.invalid td { opacity: 0.6; }
 .song tr.invalid td:first-child { opacity: 1; }

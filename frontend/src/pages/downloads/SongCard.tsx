@@ -64,11 +64,11 @@ function LibraryRow({ song, v, reference, player }: {
   return (
     <tr className="library-row">
       <td></td>
-      <td>
+      <td className="actions">
         <PlayButton player={player} track={{ song: song.id, file: v.file_id, title: song.song, name: v.name }} />{' '}
         <AnalyzeButton path={v.path} />
       </td>
-      <td style={{ minWidth: 240 }}>
+      <td className="file">
         <div title={v.path}><Badge>In library</Badge> {v.name}</div>
         <small>{v.rel_path}</small>
         {v.warnings.length > 0 && <ul className="warnings">{v.warnings.map(w => <li key={w}>{w}</li>)}</ul>}
@@ -87,11 +87,11 @@ function VersionRow({ song, v, reference, kept, onKeep, player }: {
         <input type="radio" name={`keep-${song.id}`} checked={kept} onChange={onKeep} disabled={v.invalid}
           aria-label="Keep this version" title={v.invalid ? 'Only MP3 files can be kept' : undefined} />
       </td>
-      <td>
+      <td className="actions">
         <PlayButton player={player} track={{ song: song.id, file: v.file_id, title: song.song, name: v.name }} />{' '}
         <AnalyzeButton path={v.path} />
       </td>
-      <td style={{ minWidth: 240 }}>
+      <td className="file">
         <div title={v.path}>{v.name}</div>
         <small>
           {[v.album, v.year].filter(Boolean).join(' · ') || 'No album tag'}
@@ -181,7 +181,11 @@ export function SongCard({ song, median, player, onDecide, highlight }: {
       </header>
       {song.in_library.length > 0 && <ReplaceNotice song={song} verdict={pick?.vs_library} />}
       <div className="table-wrap">
-        <table>
+        {/* Every card is its own table: fixed widths keep the columns aligned from one card to the next. */}
+        <table className="fixed versions">
+          <colgroup>
+            {[50, 128, undefined, 64, 88, 170, 60, 56, 96].map((width, i) => <col key={i} style={{ width }} />)}
+          </colgroup>
           <thead>
             <tr>
               <th>Keep</th><th></th><th>File</th><th className="num">Length</th><th className="num">Quality</th>
