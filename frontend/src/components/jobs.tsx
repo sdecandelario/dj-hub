@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { api, type Job } from '../api'
 import { attempt } from './errorBus'
 import { JOB_LABELS } from './format'
@@ -92,28 +92,57 @@ function useBottomBarOffset() {
   }, [])
 }
 
+/** Keeps --jobbar-h equal to the height of the job cards, so the page can scroll its last rows clear of them. */
+function useJobBarHeight(ref: RefObject<HTMLDivElement | null>, shown: boolean) {
+  useEffect(() => {
+    const root = document.documentElement
+    const el = ref.current
+    if (!el) return
+    const resize = new ResizeObserver(() => root.style.setProperty('--jobbar-h', `${el.getBoundingClientRect().height}px`))
+    resize.observe(el)
+    return () => { resize.disconnect(); root.style.removeProperty('--jobbar-h') }
+  }, [ref, shown])
+}
+
 export function JobBar() {
   useBottomBarOffset()
   const jobs = useActiveJobs()
+  // A card collapsed in one status reopens when the job moves on (finished, failed), so the outcome is seen.
+  const [collapsed, setCollapsed] = useState<Map<number, string>>(new Map())
   const [hidden, setHidden] = useState<Set<number>>(new Set())
+  const ref = useRef<HTMLDivElement>(null)
   const visible = jobs.filter(j => !hidden.has(j.id))
+  useJobBarHeight(ref, visible.length > 0)
   if (!visible.length) return null
+  const setFold = (job: Job, fold: boolean) => {
+    const next = new Map(collapsed)
+    if (fold) next.set(job.id, job.status); else next.delete(job.id)
+    setCollapsed(next)
+  }
   return (
-    <div className="jobbar" role="status" aria-live="polite">
+    <div className="jobbar" role="status" aria-live="polite" ref={ref}>
       {visible.map(job => {
         const active = job.status === 'running' || job.status === 'queued'
         const pct = job.total ? Math.round((100 * job.done) / job.total) : 0
+        const label = JOB_LABELS[job.type] ?? job.type
+        if (collapsed.get(job.id) === job.status) {
+          return (
+            <button className="job-chip" key={job.id} title="Show details" onClick={() => setFold(job, false)}>
+              <b>{label}</b>
+              <StatusBadge status={job.status} label={active && job.total ? `${pct}%` : undefined} />
+              {active && <span className={`chip-bar${job.total ? '' : ' indeterminate'}`}><span style={job.total ? { width: `${pct}%` } : undefined} /></span>}
+            </button>
+          )
+        }
         return (
           <div className="job" key={job.id}>
             <div className="row">
-              <b>{JOB_LABELS[job.type] ?? job.type}</b>
+              <b>{label}</b>
               <StatusBadge status={job.status} />
               <span className="spacer" />
-              {active ? (
-                <button className="small" onClick={() => attempt(api.post(`/jobs/${job.id}/cancel`))}>Cancel</button>
-              ) : (
-                <button className="small ghost" aria-label="Dismiss" onClick={() => setHidden(new Set(hidden).add(job.id))}>✕</button>
-              )}
+              {active && <button className="small" onClick={() => attempt(api.post(`/jobs/${job.id}/cancel`))}>Cancel</button>}
+              <button className="small ghost" aria-label="Minimize" title="Minimize" onClick={() => setFold(job, true)}>–</button>
+              {!active && <button className="small ghost" aria-label="Dismiss" title="Dismiss" onClick={() => setHidden(new Set(hidden).add(job.id))}>✕</button>}
             </div>
             <small>{job.total ? `${job.done}/${job.total} · ` : ''}{job.message}</small>
             {job.type === 'soulseek_download' && <SoulseekSongs job={job} />}
