@@ -44,6 +44,16 @@ class Remasters(unittest.TestCase):
         self.assertEqual(match_key('Killing Joke', 'Wardance - 2005 Digital Remaster'), match_key('Killing Joke', 'Wardance'))
         self.assertNotEqual(match_key('A', 'Song (Club Remix)'), match_key('A', 'Song'))
 
+    def test_songs_match_when_one_artist_credit_holds_the_other(self):
+        from app.core.names import SongIndex
+        songs = SongIndex()
+        songs.add('Stardust', 'Music (Radio Edit)', 'old')
+        self.assertEqual(songs.find('Stardust, Benjamin Diamond', 'Music'), ['old'])
+        self.assertEqual(songs.find('Benjamin Diamond & Stardust', 'Music'), ['old'])
+        self.assertEqual(songs.find('Benjamin Diamond', 'Music'), [])
+        self.assertEqual(songs.find('Stardust', 'Music (Club Remix)'), [])
+        self.assertEqual(songs.find('', 'Music'), [])
+
 
 class Names(unittest.TestCase):
     def test_parse_real_filename_shapes(self):
@@ -110,7 +120,7 @@ class Grouping(unittest.TestCase):
         doubled = item('Los Chunguitos - Me Sabe A Humo (1974) (1).mp3', tag_artist='Los Chunguitos',
                        tag_title='Los Chunguitos - Me Sabe A Humo (1974)')
         items = [doubled, item('036 - Los Chunguitos - Me sabe a humo.mp3')]
-        [song] = rd.build_songs(items, {})
+        [song] = rd.build_songs(items, rd.library_index([]))
         self.assertEqual(len(song['versions']), 2)
         self.assertEqual(song['song'].lower(), 'los chunguitos - me sabe a humo')
         kept = next(v for v in song['versions'] if v['path'] == doubled['path'])
@@ -130,7 +140,7 @@ class Grouping(unittest.TestCase):
         items = [item('a.mp3', tag_artist='DAF', tag_title='El Que'),
                  item('b.mp3', tag_artist='Deutsch Amerikanische Freundschaft', tag_title='El Que'),
                  item('c.mp3', tag_artist='Deutsch Amerikanische Freundschaft', tag_title='El Que')]
-        [song] = rd.build_songs(items, {})
+        [song] = rd.build_songs(items, rd.library_index([]))
         self.assertTrue(song['grouped_by_name'])
         self.assertEqual([v['name'] for v in song['versions'] if v['name_differs']], ['a.mp3'])
 

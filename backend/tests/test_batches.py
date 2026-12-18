@@ -362,6 +362,23 @@ def test_inbox_listing_flags_songs_already_in_the_library(env, client):
     assert rows["Yazoo - Situation.mp3"]["in_library"] == []
 
 
+def test_an_extra_artist_credit_is_still_the_same_song(env, client):
+    from .conftest import real_audio
+
+    old = env.root / "Genres" / "House" / "Stardust - Music (Radio Edit).mp3"
+    real_audio(old, title="Music (Radio Edit)", artist="Stardust")
+    new = env.root / "00 Inbox" / "Stardust, Benjamin Diamond - Music.mp3"
+    real_audio(new, title="Music", artist="Stardust, Benjamin Diamond")
+    with session_scope() as s:
+        library.sync_library(s)
+    rows = client.get("/api/library/files", params={"kind": "inbox"}).json()
+    assert rows[0]["in_library"][0]["rel_path"] == str(old.relative_to(env.root))
+    item = {"source": str(new.relative_to(env.root)), "to": "Genres/House", "action": "move", "replace": True}
+    p = plan("apply", {"items": [item]})
+    assert p.runnable() and not p.problems
+    assert any("replaced by" in n for n in p.notes)
+
+
 def test_replace_sends_the_old_genre_copy_to_the_trash_and_undo_restores_it(env):
     old = fake_audio(env.root / "Genres" / "EBM & Industrial" / "DAF - Kebab.mp3", content=b"a")
     new = fake_audio(env.root / "00 Inbox" / "DAF - Kebab.mp3", content=b"b")

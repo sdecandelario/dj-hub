@@ -22,7 +22,7 @@ from pathlib import Path
 import mutagen
 
 from .audio import audio_hash, quick_fingerprint
-from .names import guess_from_filename, is_similar, match_key, normalize, song_folder_name, track_file_name
+from .names import SongIndex, guess_from_filename, match_key, normalize, song_folder_name, track_file_name
 from .tags import read_tags, write_tags
 
 AUDIO = {".mp3", ".wav", ".aif", ".aiff", ".flac", ".m4a"}
@@ -293,10 +293,10 @@ class _ApplyPlanner:
         self.gone = set()   # files an earlier step moved away
         self.stale = {}     # (new file, session folder) -> old session copies its replacement takes over
         self.genres = {fp: set(genre_folders(copies)) for fp, copies in self.songs.items()}
-        self.by_name = {}   # (artist, title) -> genre copies, to spot the same song with another audio file
+        self.genre_songs = SongIndex()   # to spot the same song with another audio file
         for t in tracks:
-            if t["kind"] == "genre" and t["title"]:
-                self.by_name.setdefault(match_key(t["artist"], t["title"]), []).append(t)
+            if t["kind"] == "genre":
+                self.genre_songs.add(t["artist"], t["title"], t)
         self.plan = Plan("apply")
         genres_dir = self.root / GENRES
         self.folders = {p.name for p in genres_dir.iterdir() if p.is_dir()} if genres_dir.is_dir() else set()
@@ -377,19 +377,20 @@ class _ApplyPlanner:
         if kind != "inbox" or action != "move" or self.trash is None:
             raise ValueError(f"{source}: only an Inbox file can replace a library song (move)")
         own = self.songs[fp][0]
-        key = match_key(item["artist"] if item.get("artist") is not None else own["artist"],
-                        item["title"] if item.get("title") is not None else own["title"])
-        genre = [t for t in self.tracks if t["kind"] == "genre" and t["path"] not in self.gone]
-        old = [t for t in genre if t["fp"] == fp or (key[1] and match_key(t["artist"], t["title"]) == key)]
-        if not old and key[1]:
-            old = [t for t in genre if t["fp"] != fp and is_similar(key, match_key(t["artist"], t["title"]))]
+        artist = item["artist"] if item.get("artist") is not None else own["artist"]
+        title = item["title"] if item.get("title") is not None else own["title"]
+        genre = [t for t in self.tracks if t["kind"] == "genre" and t["fp"] == fp]
+        genre += self.genre_songs.find(artist, title)
+        old = [t for t in genre if t["path"] not in self.gone]
+        if not old:
+            old = [t for t in self.genre_songs.similar(artist, title) if t["path"] not in self.gone]
         if not old:
             raise ValueError(f"{source}: no copy in a genre folder to replace")
         folders = {t["folder"] for t in old}
         if len(folders) > 1:
             raise ValueError(f"{source}: the song is in several genres ({', '.join(sorted(folders))}); "
                              "remove the extra copies first")
-        return sorted(t["path"] for t in old)
+        return sorted({t["path"] for t in old})
 
     def _trash_old(self, old_path):
         trash_dir = Path(self.trash) / f"djhub-{stamp()}"
@@ -414,12 +415,15 @@ class _ApplyPlanner:
     def _note_twins(self, source, fp, tags):
         """An Inbox file going to a genre while the same song (another audio file) is already in one."""
         own = self.songs[fp][0]
-        key = match_key(tags.get("artist") or own["artist"], tags.get("title") or own["title"])
-        twins = [t["path"] for t in self.by_name.get(key, []) if t["fp"] != fp and t["path"] not in self.gone]
+        artist, title = tags.get("artist") or own["artist"], tags.get("title") or own["title"]
+
+        def others(found):
+            return [t["path"] for t in found if t["fp"] != fp and t["path"] not in self.gone]
+
+        twins = others(self.genre_songs.find(artist, title))
         close = not twins
         if close:
-            twins = [t["path"] for other, copies in self.by_name.items() if is_similar(key, other)
-                     for t in copies if t["fp"] != fp and t["path"] not in self.gone]
+            twins = others(self.genre_songs.similar(artist, title))
         if twins:
             self.plan.notes.append(
                 f"{source}: a song with {'a similar' if close else 'this'} artist and title is already in the library "
@@ -575,14 +579,14 @@ def _check_download(sources, raw, to, signatures, seen):
     return path
 
 
-def _intake_notes(path, by_fp, by_name):
+def _intake_notes(path, by_fp, songs):
     """What the library already has of a download going to the Inbox (a note, never a block)."""
     fp = quick_fingerprint(path)
     if fp in by_fp:
         return [f"the same file is already in the library: {by_fp[fp]} (nothing is replaced; a duplicate will sit "
                 "in the Inbox)"]
     info = describe_file(path)
-    candidates = by_name.get(match_key(info["artist"], info["title"]), [])
+    candidates = songs.find(info["artist"], info["title"])
     same = _same_audio(path, candidates)   # a re-tagged library copy has another fingerprint, not other audio
     other = [t["path"] for t in candidates if t["path"] not in same]
     notes = []
@@ -606,10 +610,9 @@ def plan_intake(root, sources, tracks, picks):
     root = Path(root)
     library = [t for t in tracks if t["kind"] != "rejected"]
     by_fp = {t["fp"]: t["path"] for t in library}
-    by_name = {}
+    songs = SongIndex()
     for t in library:
-        if t["title"]:
-            by_name.setdefault(match_key(t["artist"], t["title"]), []).append(t)
+        songs.add(t["artist"], t["title"], t)
     plan = Plan("intake")
     taken, seen = set(), set()
     for pick in picks:
@@ -647,7 +650,7 @@ def plan_intake(root, sources, tracks, picks):
             taken.add(str(Path(step.dest).relative_to(root)).casefold())
             seen.add(step.source)
             if step.label == "inbox":
-                plan.notes += [f"{song}: {note}" for note in _intake_notes(Path(step.source), by_fp, by_name)]
+                plan.notes += [f"{song}: {note}" for note in _intake_notes(Path(step.source), by_fp, songs)]
         plan.steps += own_steps
     return plan
 
