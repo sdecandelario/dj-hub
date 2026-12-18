@@ -28,6 +28,14 @@ def match_key(artist, title):
     return normalize(artist), normalize(split_version(title or '')[0] or title)
 
 
+ARTIST_SEPARATOR = re.compile(r'\s*(?:[,;&+]|\s(?:and|x)\s|\b(?:feat|ft|vs)\b\.?|\bfeaturing\b)\s*', re.I)
+
+
+def artist_names(artist):
+    """The artists credited in an artist string: 'A, B feat. C' -> {a, b, c}."""
+    return frozenset(filter(None, map(normalize, ARTIST_SEPARATOR.split(artist or ''))))
+
+
 SIMILAR_RATIO = 0.85
 
 
@@ -37,6 +45,30 @@ def is_similar(key, other):
     if not key[1] or not other[1] or key == other:
         return False
     return all(difflib.SequenceMatcher(None, a, b).ratio() >= SIMILAR_RATIO for a, b in zip(key, other))
+
+
+class SongIndex:
+    """Library copies looked up by song. The same song has the same base title and one artist credit holds
+    the other ('Stardust' / 'Stardust, Benjamin Diamond'), so a featured singer does not make it a new one."""
+
+    def __init__(self):
+        self.by_key = {}   # match key -> [(credited artists, value)]
+
+    def add(self, artist, title, value):
+        self.by_key.setdefault(match_key(artist, title), []).append((artist_names(artist), value))
+
+    def find(self, artist, title):
+        wanted, names = match_key(artist, title)[1], artist_names(artist)
+        if not wanted:
+            return []
+        return [value for (_, other), values in self.by_key.items() if other == wanted
+                for credits, value in values
+                if credits == names or (credits and names and (credits <= names or names <= credits))]
+
+    def similar(self, artist, title):
+        """Songs with a slightly different spelling, for when `find` has nothing."""
+        key = match_key(artist, title)
+        return [value for other, values in self.by_key.items() if is_similar(key, other) for _, value in values]
 
 
 # A title tail or bracket that only says "remaster": no information for a DJ, so it is left out of Inbox names.

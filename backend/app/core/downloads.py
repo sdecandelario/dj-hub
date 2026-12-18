@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 
 from .audio import EXT, LOSSLESS
-from .names import (COPY_SUFFIX, is_similar, normalize, parse_download_filename, split_version, strip_artist_prefix,
+from .names import (COPY_SUFFIX, SongIndex, normalize, parse_download_filename, split_version, strip_artist_prefix,
                     strip_remaster)
 
 EDIT_GAP_SECONDS = 10         # versions further apart in length are a different edit
@@ -271,13 +271,11 @@ def rank_key(best_gap):
 
 
 def library_index(tracks):
-    """Library songs (not rejected) keyed by normalized artist + base title."""
-    index = {}
+    """Library songs (not rejected) by song."""
+    index = SongIndex()
     for track in tracks:
-        if track['kind'] == 'rejected':
-            continue
-        base = split_version(track['title'])[0]
-        index.setdefault((normalize(track['artist']), normalize(base)), []).append(track)
+        if track['kind'] != 'rejected':
+            index.add(track['artist'], track['title'], track)
     return index
 
 
@@ -290,12 +288,10 @@ def build_songs(items, library):
         artist = most_common(members, 'artist')
         title = most_common(members, 'title')
         names = {(i['artist'], i['title']) for i in members}
-        in_library = [t for a, t_ in names for t in library.get((normalize(a), normalize(t_)), [])]
-        in_library += library.get((normalize(artist), normalize(title)), [])
+        in_library = [t for a, t_ in names | {(artist, title)} for t in library.find(a, t_)]
         similar = False
         if not in_library:   # no exact match: a library song with a slightly different spelling
-            key = (normalize(artist), normalize(title))
-            in_library = [t for other, tracks in library.items() if is_similar(key, other) for t in tracks]
+            in_library = library.similar(artist, title)
             similar = bool(in_library)
         for i in members:
             i['name_differs'] = (normalize(i['artist']), normalize(i['title'])) != (normalize(artist), normalize(title))

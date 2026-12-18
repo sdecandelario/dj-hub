@@ -11,6 +11,7 @@ from sqlalchemy import func, select
 
 from ..config import get_config
 from ..core import library as lib
+from ..core.names import SongIndex
 from ..db import session_scope
 from ..jobs import runner
 from ..models import Batch, File, Playlist
@@ -88,24 +89,20 @@ def _mark_already_in_library(session, out, inbox_rows):
     same artist and title), so a duplicate is known before moving."""
     others = session.scalars(select(File).where(File.area == "library", File.present.is_(True),
                                                 File.kind.in_(["genre", "session"]))).all()
-    by_fp, by_name = {}, {}
+    by_fp, songs = {}, SongIndex()
     for o in others:
         if o.quick_fp:
             by_fp.setdefault(o.quick_fp, []).append(o)
-        if o.title:
-            by_name.setdefault(lib.match_key(o.artist, o.title), []).append(o)
+        songs.add(o.artist, o.title, o)
     loudness = analysis.latest_for_files(session, others)
     for entry, row in zip(out, inbox_rows):
         hits = {o.path: (o, "file") for o in by_fp.get(row.quick_fp, [])} if row.quick_fp else {}
         if row.title:
-            key = lib.match_key(row.artist, row.title)
-            for o in by_name.get(key, []):
+            for o in songs.find(row.artist, row.title):
                 hits.setdefault(o.path, (o, "name"))
             if not hits:   # nothing exact: spelling slips such as "Liason" / "Liaisons"
-                for other, copies in by_name.items():
-                    if lib.is_similar(key, other):
-                        for o in copies:
-                            hits.setdefault(o.path, (o, "similar"))
+                for o in songs.similar(row.artist, row.title):
+                    hits.setdefault(o.path, (o, "similar"))
         entry["in_library"] = [
             {"id": o.id, "rel_path": o.rel_path, "kind": o.kind, "folder": o.folder, "match": match,
              "integrated_lufs": (loudness.get(o.path) or {}).get("integrated_lufs")}
