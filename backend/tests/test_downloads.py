@@ -43,6 +43,10 @@ class Remasters(unittest.TestCase):
         from app.core.names import match_key
         self.assertEqual(match_key('Killing Joke', 'Wardance - 2005 Digital Remaster'), match_key('Killing Joke', 'Wardance'))
         self.assertNotEqual(match_key('A', 'Song (Club Remix)'), match_key('A', 'Song'))
+        for label in ('(Jane Doe Extended Mix)', '(Curses Edit)', '- Boris Dlugosch Mix'):
+            self.assertNotEqual(match_key('A', f'Song {label}'), match_key('A', 'Song'), label)
+        for label in ('(Extended Mix)', '(2025 Mix)', '(7" Radio Mix)', '- Original 12" Version', '(Single Edit)'):
+            self.assertEqual(match_key('A', f'Song {label}'), match_key('A', 'Song'), label)
 
     def test_songs_match_when_one_artist_credit_holds_the_other(self):
         from app.core.names import SongIndex
@@ -69,6 +73,12 @@ class Names(unittest.TestCase):
         }
         for stem, expected in cases.items():
             self.assertEqual(names.parse_download_filename(stem), expected, stem)
+
+    def test_different_mixes_are_not_similar_spellings(self):
+        index = names.SongIndex()
+        index.add('John Roe', 'A Rather Long Song Title (Jane Doe Extended Mix)', 'mix')
+        self.assertEqual(index.similar('John Roe', 'A Rather Long Song Title (Jane Doe Extended Remix)'), [])
+        self.assertEqual(index.similar('John Ro', 'A Rather Long Song Title (Jane Doe Extended Mix)'), ['mix'])
 
     def test_split_version(self):
         self.assertEqual(names.split_version('Marian (Remastered)')[:2], ('Marian', 'Remastered'))
