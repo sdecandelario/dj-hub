@@ -11,6 +11,12 @@ VERSION_WORDS = re.compile(
     r'remaster(ed)?|album|single|radio|edit|version|extended|original|mix|12|7|bonus|live|demo|'
     r'mono|stereo|re-?recorded|explicit|clean|instrumental|vocal|club|dub|reprise', re.I)
 REMIX_WORDS = re.compile(r'\b(re-?mix|rmx|remake|rework|bootleg|dub)\b', re.I)
+# A "mix" or "edit" made only of these words is the song itself; any other word names who made it.
+MIX_WORD = re.compile(r'\b(mix|edit)\b', re.I)
+PLAIN_MIX_WORDS = frozenset(
+    'mix edit version original extended radio single album lp ep video club dance disco vocal instrumental main '
+    'full length short long dirty clean explicit mono stereo digital remaster remastered bonus promo maxi vinyl '
+    'inch 7inch 12inch new the a'.split())
 COPY_SUFFIX = re.compile(r'\s*\(\d{1,2}\)$')
 
 
@@ -24,7 +30,7 @@ def normalize(text):
 
 def match_key(artist, title):
     """Key for 'is this the same song?': normalized artist and base title. Version labels such as
-    '- 2005 Digital Remaster' or '(Radio Edit)' are dropped; remixes keep their name."""
+    '- 2005 Digital Remaster' or '(Radio Edit)' are dropped; remixes and named mixes keep their name."""
     return normalize(artist), normalize(split_version(title or '')[0] or title)
 
 
@@ -37,6 +43,12 @@ def artist_names(artist):
 
 
 SIMILAR_RATIO = 0.85
+
+
+def remix_labels(title):
+    """The remix and named-mix labels of a title, normalized: two titles that differ here are different songs."""
+    parts = re.findall(r'[(\[]([^()\[\]]*)[)\]]', title or '') + re.findall(r'\s-\s+([^-()\[\]]+)$', title or '')
+    return frozenset(normalize(p) for p in parts if is_remix_label(p))
 
 
 def is_similar(key, other):
@@ -55,20 +67,21 @@ class SongIndex:
         self.by_key = {}   # match key -> [(credited artists, value)]
 
     def add(self, artist, title, value):
-        self.by_key.setdefault(match_key(artist, title), []).append((artist_names(artist), value))
+        self.by_key.setdefault(match_key(artist, title), []).append((artist_names(artist), title, value))
 
     def find(self, artist, title):
         wanted, names = match_key(artist, title)[1], artist_names(artist)
         if not wanted:
             return []
         return [value for (_, other), values in self.by_key.items() if other == wanted
-                for credits, value in values
+                for credits, _, value in values
                 if credits == names or (credits and names and (credits <= names or names <= credits))]
 
     def similar(self, artist, title):
         """Songs with a slightly different spelling, for when `find` has nothing."""
-        key = match_key(artist, title)
-        return [value for other, values in self.by_key.items() if is_similar(key, other) for _, value in values]
+        key, labels = match_key(artist, title), remix_labels(title)
+        return [value for other, values in self.by_key.items() if is_similar(key, other)
+                for _, other_title, value in values if remix_labels(other_title) == labels]
 
 
 # A title tail or bracket that only says "remaster": no information for a DJ, so it is left out of Inbox names.
@@ -119,6 +132,14 @@ def parse_download_filename(stem):
     return '', parts[0] if parts else stem
 
 
+def is_remix_label(label):
+    """'Boy Harsher Remix', 'Jane Doe Extended Mix' or 'Curses Edit', but not 'Extended Mix' or '2025 Mix'."""
+    if REMIX_WORDS.search(label):
+        return True
+    return bool(MIX_WORD.search(label)) and any(
+        word not in PLAIN_MIX_WORDS and not word.isdigit() for word in normalize(label).split())
+
+
 def split_version(title):
     """(base title, version label, is_remix) from a title like 'Song (Remastered 2009)'."""
     labels = []
@@ -129,7 +150,7 @@ def split_version(title):
         inner = match.group(1).strip()
         if re.match(r'(feat|ft)\b\.?', inner, re.I):
             return ' '
-        if REMIX_WORDS.search(inner):
+        if is_remix_label(inner):
             remix = True
             return match.group(0)
         if VERSION_WORDS.search(inner):
@@ -141,7 +162,7 @@ def split_version(title):
     base = re.sub(r'\s+(feat|ft)\.?\s.*$', '', base, flags=re.I)
     tail = re.search(r'\s+-\s+([^-]+)$', base)
     if tail:
-        if REMIX_WORDS.search(tail.group(1)):
+        if is_remix_label(tail.group(1)):
             remix = True
         elif VERSION_WORDS.search(tail.group(1)):
             labels.append(tail.group(1).strip())

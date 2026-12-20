@@ -5,8 +5,8 @@ import re
 from pathlib import Path
 
 from .audio import EXT, LOSSLESS
-from .names import (COPY_SUFFIX, SongIndex, normalize, parse_download_filename, split_version, strip_artist_prefix,
-                    strip_remaster)
+from .names import (COPY_SUFFIX, SongIndex, normalize, parse_download_filename, remix_labels, split_version,
+                    strip_artist_prefix, strip_remaster)
 
 EDIT_GAP_SECONDS = 10         # versions further apart in length are a different edit
 TRANSCODE_GAP_DB = 85         # level difference full band vs > 19.5 kHz
@@ -132,8 +132,7 @@ def _group_identity(members):
 
 
 def _same_song(a, b):
-    """Whether two groups are probably one song. Conservative: remixes never match because
-    the remix label stays in the title."""
+    """Whether two groups are probably one song. Conservative: different remixes never match by name."""
     if {i['sha256'] for i in a if i.get('sha256')} & {i['sha256'] for i in b if i.get('sha256')}:
         return True
     if {i['audio_md5'] for i in a if i.get('audio_md5')} & {i['audio_md5'] for i in b if i.get('audio_md5')}:
@@ -142,6 +141,8 @@ def _same_song(a, b):
     full_a, full_b = _tokens(f'{artist_a} {title_a}'), _tokens(f'{artist_b} {title_b}')
     if full_a == full_b:
         return True
+    if remix_labels(title_a) != remix_labels(title_b):
+        return False
     if artist_a and artist_b and _tokens(title_a) == _tokens(title_b) and _artist_related(artist_a, artist_b):
         return True
     joined_a, joined_b = ' '.join(full_a), ' '.join(full_b)
