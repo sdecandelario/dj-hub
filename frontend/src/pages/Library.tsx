@@ -45,12 +45,18 @@ const CSV_COLUMNS: CsvColumn<LibraryFile>[] = [
   { label: 'File', value: f => f.rel_path, optional: true },
 ]
 
+type SortKey = 'artist' | 'title'
+
+const sortText = (f: LibraryFile, key: SortKey) => (key === 'title' ? f.title || f.name : f.artist ?? '')
+
 export default function Library() {
   const [params, setParams] = useSearchParams()
   const kind = SECTION_KIND[params.get('section') ?? ''] ?? ''
   const folder = params.get('folder') ?? ''
   const selected = Number(params.get('file')) || null
   const [search, setSearch] = useState('')
+  // No sort keeps the folder order the files come in.
+  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 } | null>(null)
   const player = usePlayer()
   const [edits, setEdits] = useState<Record<string, { artist?: string; title?: string }>>({})
   const [genres, setGenres] = useState<Record<string, string>>({})
@@ -146,6 +152,17 @@ export default function Library() {
     setChecked(next)
   }
   const title = kind ? (path || 'Library root') : 'Whole library'
+  // Sorted by the saved tags, so a row does not jump while its name is being edited. Ties go by the other column.
+  const shown = !sort ? files.data ?? [] : [...files.data ?? []].sort((a, b) =>
+    sortText(a, sort.key).localeCompare(sortText(b, sort.key)) * sort.dir
+    || sortText(a, sort.key === 'artist' ? 'title' : 'artist').localeCompare(sortText(b, sort.key === 'artist' ? 'title' : 'artist')))
+  // A header cycles through A to Z, Z to A and back to the folder order.
+  const sortHeader = (key: SortKey, label: string) => (
+    <th className="sortable" aria-sort={sort?.key !== key ? undefined : sort.dir === 1 ? 'ascending' : 'descending'}
+      onClick={() => setSort(sort?.key !== key ? { key, dir: 1 } : sort.dir === 1 ? { key, dir: -1 } : null)}>
+      {label}{sort?.key === key ? (sort.dir === 1 ? ' ↑' : ' ↓') : ''}
+    </th>
+  )
 
   return (
     <>
@@ -167,8 +184,8 @@ export default function Library() {
             <h2 style={{ margin: 0 }}>{title}</h2>
             <Badge>{plural(files.data?.length ?? 0, 'file')}</Badge>
             <span className="spacer" />
-            {/* Exports the files listed now: the chosen folder, narrowed by the search. */}
-            <ExportCsv className="small" list="library" filename={`library-${slug(title)}.csv`} rows={files.data ?? []}
+            {/* Exports the files listed now: the chosen folder, narrowed by the search, in the table's order. */}
+            <ExportCsv className="small" list="library" filename={`library-${slug(title)}.csv`} rows={shown}
               columns={CSV_COLUMNS} />
             {(kind || !search) && (
               <button className="small" onClick={() => {
@@ -227,12 +244,12 @@ export default function Library() {
                     <input type="checkbox" checked={allChecked} onChange={toggleAll} title="Select all" aria-label="Select all"
                       ref={el => { if (el) el.indeterminate = listedChecked > 0 && !allChecked }} />
                   </th>
-                  <th></th><th>Artist</th><th>Title</th>{!kind && <th>Folder</th>}{kind === 'rejected' && <th>Song</th>}
+                  <th></th>{sortHeader('artist', 'Artist')}{sortHeader('title', 'Title')}{!kind && <th>Folder</th>}{kind === 'rejected' && <th>Song</th>}
                   <th className="num">Length</th><th className="num">LUFS</th><th className="num">dBTP</th>{kind === 'inbox' && <><th>Genre</th><th>Sessions</th></>}
                 </tr>
               </thead>
               <tbody>
-                {files.data?.map(f => (
+                {shown.map(f => (
                   <tr key={f.id} {...clickableRow(() => select(f.id), selected === f.id)}>
                     <td className="check" onClick={e => e.stopPropagation()}>
                       <input type="checkbox" checked={checked.has(f.rel_path)} onChange={() => toggle(f)} aria-label={`Select ${f.title || f.name}`} />
